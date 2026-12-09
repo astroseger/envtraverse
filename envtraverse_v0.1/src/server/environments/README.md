@@ -27,6 +27,7 @@ processes. It does not push unsolicited observations to the agent.
 | [agimaze_single](agimaze_single/README.md) | One labyrinth; manages a local engine subprocess |
 | [agimaze_set_v1](agimaze_set_v1/README.md) | An ordered sequence of labyrinths in one session |
 | [terminal_bench](terminal_bench/README.md) | Terminal tasks backed by a separate host runtime |
+| [minecraft_realtime](minecraft_realtime/README.md) | Real-time Minecraft survival, visual controls, and formal tasks |
 
 For commands and configurations, see
 [Running experiments](../../../docs/running/README.md#choose-an-environment).
@@ -88,7 +89,9 @@ workspace and responses.
 An action may also refer to files in the agent's workspace if the environment's
 infrastructure supports this. For example, Terminal-Bench's
 [`send_path`](terminal_bench/README.md#files-from-the-agent-workspace) copies files
-into its task container. This requires explicit integration; the shared server
+into its task container, while interface `v1.2` adds
+[`get_path`](terminal_bench/README.md#files-into-the-agent-workspace) for the reverse
+direction. This requires explicit integration; the shared server
 does not automatically mount the agent workspace.
 
 ## Dependencies and configuration

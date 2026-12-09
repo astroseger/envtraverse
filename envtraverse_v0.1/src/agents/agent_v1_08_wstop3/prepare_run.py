@@ -4,8 +4,10 @@ import math
 from pathlib import Path
 import shutil
 
-from agent_api import AgentMount, LaunchPreparation
-from .agent.client.client_storage import initialize_client_storage
+from src.agent_api import AgentMount, LaunchPreparation
+from .agent.client.client_storage import (
+    DEFAULT_HTTP_READ_TIMEOUT_SECONDS, initialize_client_storage, positive_timeout_seconds,
+)
 
 
 AGENT_SOURCE_DIR = Path(__file__).resolve().parent / "agent"
@@ -24,6 +26,10 @@ def prepare_run(
     for name, value in (("model", model), ("reasoning_effort", reasoning_effort)):
         if not isinstance(value, str) or not value:
             raise RuntimeError(f"{name} is required in run config and must be a non-empty string")
+
+    additional_prompt_text = parsed_run_config.get("additional_prompt_text", "")
+    if not isinstance(additional_prompt_text, str):
+        raise RuntimeError("agent_parameters.additional_prompt_text must be a string")
 
     recovery_delay_seconds = parsed_run_config.get("recovery_delay_seconds", 0)
     delay_error = "recovery_delay_seconds in run config must be a finite, non-negative number of seconds"
@@ -44,6 +50,14 @@ def prepare_run(
     ):
         raise RuntimeError("max_recovery_attempts in run config must be a non-negative integer")
 
+    timeouts = {}
+    for name in ("http_read_timeout_seconds", "supervisor_inactivity_timeout_seconds"):
+        if name in parsed_run_config:
+            try:
+                timeouts[name] = positive_timeout_seconds(parsed_run_config[name], name)
+            except ValueError as exc:
+                raise RuntimeError(f"{exc} in run config") from None
+
     command = [
         "python3", "agent_runner.py", game_alias,
         "--model", model, "--reasoning-effort", reasoning_effort,
@@ -52,6 +66,9 @@ def prepare_run(
         command.extend(["--recovery-delay-seconds", str(recovery_delay_seconds)])
     if max_recovery_attempts != 10:
         command.extend(["--max-recovery-attempts", str(max_recovery_attempts)])
+    if "supervisor_inactivity_timeout_seconds" in timeouts:
+        command.extend(["--supervisor-inactivity-timeout-seconds",
+                        str(timeouts["supervisor_inactivity_timeout_seconds"])])
 
     agent_run_dir = run_dir / "run"
     client_dir = run_dir / "client"
@@ -65,6 +82,9 @@ def prepare_run(
         return ignored.intersection(names)
 
     shutil.copytree(AGENT_SOURCE_DIR, agent_run_dir, ignore=ignore_agent_files)
+    if additional_prompt_text:
+        prompt_path = agent_run_dir / "prompts" / "additional_prompt_text.txt"
+        prompt_path.write_bytes(additional_prompt_text.encode("utf-8"))
     if initial_files_dir is not None:
         shutil.copytree(initial_files_dir, agent_run_dir / "workspace_init", dirs_exist_ok=True)
     shutil.copytree(AGENT_SOURCE_DIR / "client", client_dir, ignore=shutil.ignore_patterns("__pycache__"))
@@ -74,6 +94,7 @@ def prepare_run(
         client_dir, observations_dir,
         server_url=server_url,
         observations_path="/observations",
+        http_read_timeout_seconds=timeouts.get("http_read_timeout_seconds", DEFAULT_HTTP_READ_TIMEOUT_SECONDS),
     )
     return LaunchPreparation(
         command=command,

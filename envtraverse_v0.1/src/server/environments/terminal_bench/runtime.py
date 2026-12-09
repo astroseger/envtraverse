@@ -20,6 +20,7 @@ from .protocol import (MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, PROTOCOL_VERSION,
 from .settings import TerminalSettings
 from .catalog import BenchmarkCatalog, add_catalog_arguments, catalog_from_args
 from .records import atomic_json, error_result, now, session_key
+from .versions import DEFAULT_ENVIRONMENT_VERSION, VERSIONS, get_version
 
 LOGGER = logging.getLogger(__name__)
 
@@ -30,7 +31,7 @@ class RuntimeService:
                  settings: TerminalSettings = TerminalSettings(),
                  environment_type: str = "docker", environment_kwargs: dict[str, Any] | None = None,
                  socket_mode: int = 0o600, session_factory: Callable | None = None,
-                 cleanup_grace_seconds: float = 120, finish_grace_seconds: float = 7200,
+                 cleanup_grace_seconds: float = 120,
                  build_timeout_seconds: float = 3600):
         # Preserve a short relative pathname: this checkout's absolute socket
         # path can exceed sockaddr_un.sun_path even though the directory is valid.
@@ -44,11 +45,10 @@ class RuntimeService:
         self.environment_kwargs = environment_kwargs or {}
         if socket_mode not in {0o600, 0o660}:
             raise ValueError("Socket mode must be 0600 or 0660")
-        for value in (cleanup_grace_seconds, finish_grace_seconds, build_timeout_seconds):
+        for value in (cleanup_grace_seconds, build_timeout_seconds):
             if not math.isfinite(value) or value <= 0:
                 raise ValueError("Cleanup grace values must be finite and positive")
         self.cleanup_grace_seconds = cleanup_grace_seconds
-        self.finish_grace_seconds = finish_grace_seconds
         self.build_timeout_seconds = build_timeout_seconds
         self.socket_mode = socket_mode
         if session_factory is None:
@@ -87,6 +87,7 @@ class RuntimeService:
         method = request.get("method")
         if method == "health":
             return {"runtime_version": __version__, "protocol_version": PROTOCOL_VERSION,
+                    "environment_versions": list(VERSIONS),
                     "ready": not self.stopping}
         if self.stopping:
             raise RuntimeFault("unavailable", "Runtime is shutting down")
@@ -98,6 +99,11 @@ class RuntimeService:
         except ValueError as exc:
             raise RuntimeFault("bad_request", str(exc)) from exc
         if method == "start":
+            try:
+                environment_version = get_version(
+                    request.get("environment_version", DEFAULT_ENVIRONMENT_VERSION)).name
+            except ValueError as exc:
+                raise RuntimeFault("bad_request", str(exc)) from exc
             directory = self.output_dir / session_id
             if session_id in self.owners or directory.exists():
                 raise RuntimeFault("duplicate_session", "Session ID already exists; never reuse an execution ID")
@@ -110,6 +116,7 @@ class RuntimeService:
             (directory / "runtime.log").touch(mode=0o600)
             game_id = request.get("game_id")
             manifest = {"session_id": session_id, "game_id": game_id,
+                        "environment_version": environment_version,
                         "accepted_at": now(), "runtime_version": __version__,
                         "environment_type": self.environment_type,
                         "columns": self.settings.columns, "rows": self.settings.rows}
@@ -123,11 +130,11 @@ class RuntimeService:
                 session = self.session_factory(
                     session_id=session_id, task_id=spec.game_id, task_path=spec.path,
                     output_dir=self.output_dir, settings=self.settings,
+                    environment_version=environment_version,
                     workspace_dir=self.runs_dir / session_id / "run" / "agent_run",
                     benchmark=spec.benchmark, task_name=spec.task_name,
                     environment_type=self.environment_type, environment_kwargs=self.environment_kwargs,
                     cleanup_grace_seconds=self.cleanup_grace_seconds,
-                    finish_grace_seconds=self.finish_grace_seconds,
                     build_timeout_seconds=self.build_timeout_seconds,
                 )
                 # Registered before awaiting setup: independent close can cancel it.
@@ -136,6 +143,9 @@ class RuntimeService:
                     self._watch_session(session_id, session), name=f"completion-{session_id}",
                 )
                 result = await session.start()
+                if result.get("environment_version", DEFAULT_ENVIRONMENT_VERSION) != environment_version:
+                    raise RuntimeFault("start_failed", "Worker returned a different environment_version")
+                result["environment_version"] = environment_version
                 public_identity = {"session_id": session_id}
                 result["observation"]["files"]["session.json"] = {"text": json.dumps(public_identity, indent=2)}
                 return result
@@ -144,6 +154,7 @@ class RuntimeService:
                 if session is not None:
                     await session.close()
                 error_result(directory, session_id=session_id, game_id=game_id,
+                             environment_version=environment_version,
                              benchmark=manifest.get("benchmark"), task_name=manifest.get("task_name"),
                              exception_type=type(exc).__name__, note="Session initialization failed; see runtime.log")
                 self._report_completed(session_id)
@@ -158,7 +169,7 @@ class RuntimeService:
             return {"closed": True}
         if session is None:
             raise RuntimeFault("unknown_session", "Unknown runtime session")
-        action = validate_action(request.get("action"))
+        action = validate_action(request.get("action"), environment_version=session.environment_version)
         return await session.move(action)
 
     async def _watch_session(self, session_id: str, session: Any) -> None:
@@ -266,7 +277,7 @@ async def _serve(args: argparse.Namespace) -> None:
         settings=settings,
         environment_type=args.environment_type, environment_kwargs=backend_kwargs,
         socket_mode=int(args.socket_mode, 8),
-        cleanup_grace_seconds=args.cleanup_grace_seconds, finish_grace_seconds=args.finish_grace_seconds,
+        cleanup_grace_seconds=args.cleanup_grace_seconds,
         build_timeout_seconds=args.build_timeout_seconds,
     )
     stop = asyncio.Event()
@@ -289,7 +300,6 @@ def main() -> None:
     add_catalog_arguments(parser)
     parser.add_argument("--output", type=Path, default=Path("tb-results"))
     parser.add_argument("--cleanup-grace-seconds", type=float, default=120)
-    parser.add_argument("--finish-grace-seconds", type=float, default=7200)
     parser.add_argument("--environment-type", default="docker", help="Harbor backend, default docker")
     parser.add_argument("--environment-kwargs", default="{}", help="Operator-supplied Harbor backend kwargs as JSON")
     parser.add_argument("--columns", type=int, default=160)

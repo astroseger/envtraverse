@@ -5,8 +5,8 @@ produce reports. Run the examples from this directory. See
 [Running experiments](../docs/running/README.md) for setup and execution examples.
 
 Most commands take a run directory such as `/path/to/experiment/run`.
-The Terminal-Bench report takes the **parent experiment directory** containing
-both `run/` and `run_tb/`.
+The Terminal-Bench and Real-Time Minecraft reports take the **parent experiment
+directory**, containing `run/` and respectively `run_tb/` or `run_mc/`.
 
 Extraction and replay refresh derived JSON files in the run directory. Keep the
 original logs and the environment definitions used for the experiment when
@@ -172,14 +172,24 @@ The script refreshes `run/raw_cost_tokens.json` and reads
 `run/<alias>/run/agent.log` and `agent_runner.log` files. Preserve both output
 directories together when archiving a Terminal-Bench experiment.
 
-The report shows per-task reward and recovery counts, mean reward, normalized
-cost tokens, cybersecurity-related error counts, and outcomes grouped by
-termination reason. Null or nonnumeric rewards count as zero. A non-normal final
+The report shows per-task reward, recovery counts, and normalized cost tokens
+in millions, plus mean reward, total cost tokens, cybersecurity-related error
+counts, and outcomes grouped by termination reason. Null or nonnumeric rewards
+count as zero. A non-normal final
 runner-log message is classified as failed recovery; this is a log-based
 diagnostic, separate from the verifier reward.
 
 It does not replay tasks or rerun verification. See the
 [Terminal-Bench guide](../README_tb.md) for runtime shutdown and grading.
+
+## Real-Time Minecraft
+
+Run `python3 minecraft_realtime/analysis_v1.py /path/to/experiment` for task outcomes and gameplay statistics (`--json` for JSON), or `python3 minecraft_realtime/make_videos_v1.py /path/to/experiment --fps 30` to render MP4s in `run_mc/videos/` (requires ffmpeg; defaults to 30 FPS, one saved image per video frame; use `--overwrite` to replace videos).
+
+The report calls `extract_raw_cost_tokens` once for the run and matches its
+records by session alias. The main table shows normalized cost tokens in millions.
+JSON includes the unrounded `cost_tokens` value. Sessions without a cost record
+show `?` in the table and `null` in JSON.
 
 ## Report versions and cost conventions
 

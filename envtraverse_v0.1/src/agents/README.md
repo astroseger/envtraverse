@@ -25,13 +25,39 @@ The agent controller starts Codex, supplies prompts, and resumes it as needed.
 Codex uses its workspace and the client to solve the task. The client saves the
 description, actions, and observations, but does not choose a strategy.
 
+These agents accept the following settings inside `agent_parameters`:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `model` | Required | Model name |
+| `reasoning_effort` | Required | Reasoning effort |
+| `recovery_delay_seconds` | `0` | Delay before each recovery attempt |
+| `max_recovery_attempts` | `10` | Recovery attempt limit; `0` disables recovery |
+| `http_read_timeout_seconds` | `3900` | HTTP response read timeout for every client command |
+| `supervisor_inactivity_timeout_seconds` | `7200` | Time without `agent.log` updates before stopping the agent |
+
+Both timeout settings require finite, positive numbers of seconds. The supervisor
+uses the same inactivity limit for the initial agent and every recovery attempt.
+It measures log inactivity, not total task duration. The HTTP connection timeout
+is 10 seconds. For long initialization, give the supervisor more time than the
+HTTP read timeout.
+
+The preparation hook stores `http_read_timeout_seconds` in the per-task
+`/client/client_config.json`, alongside `server_url` and `observations_path`.
+Older client configurations without that field use the 3900-second default.
+These settings apply to both subscription and API-key launches.
+
 ## Integrate an agent
 
 Create `src/agents/<name>/` with two entry points:
 
 - **`Dockerfile`** defines the agent's software and working directory. The build
   context is `src/`; the runner supplies the host user's `USER_ID` and `GROUP_ID`
-  as build arguments.
+  as build arguments. Declare additional `ARG` settings, with defaults where
+  appropriate, to expose them through the run configuration's
+  `agent_docker_build_args` mapping. The runner validates and passes these settings
+  during the image build, before calling `prepare_run.py`. Names are case-sensitive,
+  values must be strings, and `USER_ID` and `GROUP_ID` are reserved.
 - **`prepare_run.py`** prepares the files for one task and returns the command,
   mounts, and environment variables needed to launch the agent container.
 
@@ -39,6 +65,9 @@ Use [agent_v1/prepare_run.py](agent_v1/prepare_run.py) as a working example. The
 framework calls the hook on the host after the server is ready:
 
 ```python
+from src.agent_api import AgentMount, LaunchPreparation
+
+
 def prepare_run(
     run_dir,
     server_url,
@@ -55,16 +84,18 @@ identifier used to start the session. `initial_files_dir` contains optional
 public files supplied by the environment; make them available in the agent's
 workspace.
 
-Return a [LaunchPreparation](../../agent_api.py) with an argv `command`, any
+Return a [LaunchPreparation](../agent_api.py) with an argv `command`, any
 `AgentMount` entries, and an `environment` mapping. The hook decides how to pass
 the server URL and alias to its agent: a configuration file, command arguments,
 or environment variables are all possible.
 
-The full `parsed_run_config` is available to the host hook so it can read the
-agent's settings. Copy only the settings intended for the agent into its
-container: the full mapping also contains private task IDs and environment
-configuration. Use fresh per-task files, and build an image containing only what
-the agent should be able to access.
+The `parsed_run_config` argument contains only the normalized `agent_parameters`
+mapping, despite its historical name. Existing hooks can keep reading keys such
+as `model` directly from it. Root fields such as accounts, private task IDs, and
+environment settings are not passed in that dictionary; the explicit arguments
+above supply the execution context. Custom parameters belong inside
+`agent_parameters`, and each hook decides how to validate and use them. Use fresh
+per-task files and copy only the settings intended for the agent into its container.
 
 Select the package with `agent: <name>` in the run configuration. The supplied
 runners handle task scheduling, servers, networking, and cleanup. The agent
@@ -98,7 +129,7 @@ The supplied runners authenticate Codex through subscription accounts or an
 OpenAI API key. An agent using another provider or local inference needs an
 adapted runner, for example to change authentication or expose a GPU or inference
 service. Shared scheduling and container helpers are in
-[run_funs.py](../../run_funs.py).
+[src/controller/run_funs.py](../controller/run_funs.py).
 
 Agent internet access is deliberately restricted to an allowlisted model-service
 proxy to reduce unintended information channels during evaluation. The runners

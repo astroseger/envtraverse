@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import chdir
 import datetime
 import os
 from pathlib import Path
@@ -14,10 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import run_controller as accounts_controller
-import run_controller_with_api_key as api_controller
-import run_funs as rf
+from src.controller import run_backends as rb
+from src.controller import run_funs as rf
 
-CONTROLLERS = (accounts_controller, api_controller)
+CONTROLLERS = (accounts_controller,)
 
 
 class RunConfigurationTest(unittest.TestCase):
@@ -26,17 +27,84 @@ class RunConfigurationTest(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
         self.config_path = self.directory / "config.yaml"
-        accounts = self.directory / "accounts"
+        self.paths = rf.RunPaths(self.directory)
+        accounts = self.paths.accounts_dir
         (accounts / "codex01").mkdir(parents=True)
-        self.enterContext(patch.object(rf, "CODEX_ACCOUNTS_DIR", accounts))
 
     def write_config(self, **settings):
-        config = {"agent": "agent_v1", "environment": "example", "games": ["counter"], "codex_accounts": ["codex01"]}
+        config = {"agent": "agent_v1", "environment": "example", "games": ["counter"], "backend": rb.CODEX_CHATGPT, "accounts": ["codex01"]}
         config.update(settings)
         self.config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
         return config
 
-    def test_both_controllers_parse_each_environment_without_loading_its_dependencies(self) -> None:
+    def test_default_run_paths_use_current_directory_after_modules_are_imported(self) -> None:
+        before = rf.RunPaths()
+        for location in (self.directory, self.directory / "another experiment"):
+            location.mkdir(exist_ok=True)
+            with self.subTest(location=location), chdir(location):
+                args = accounts_controller.parse_args([])
+                paths = rf.RunPaths(args.run_root)
+                self.assertEqual(paths.root, location)
+                self.assertEqual(rf.RunPaths().root, location)
+                self.assertEqual(paths.resolve_config(args.run_config), location / "run_config.yaml")
+                self.assertEqual(paths.accounts_dir, location / "codex_accounts")
+                self.assertEqual(paths.run_dir, location / "run")
+                self.assertEqual(paths.run_tb_dir, location / "run_tb")
+                self.assertEqual(paths.runner_log, location / "run/runner.log")
+                config = accounts_controller.RunConfig(
+                    games=[], environment=rf.EnvironmentConfig("example", {}, []),
+                    agent="agent_v1", parsed_run_config={"agent_parameters": {}},
+                )
+                self.assertEqual(config.paths.root, location)
+                self.assertEqual(rf.ROOT, ROOT)
+                self.assertEqual(rf.AGENTS_DIR, ROOT / "src/agents")
+        self.assertEqual(before.root, Path.cwd())
+
+    def test_explicit_config_elsewhere_keeps_runtime_default_root_and_relative_mounts(self) -> None:
+        settings = self.write_config(server_mounts=[{"source": "resources", "target": "/resources"}])
+        (self.directory / "resources").mkdir()
+        selected = self.directory / "config files" / "selected.yaml"
+        selected.parent.mkdir()
+        selected.write_text(yaml.safe_dump(settings), encoding="utf-8")
+        with chdir(self.directory):
+            config = accounts_controller.parse_run_config(selected)
+            self.assertEqual(config.paths.root, self.directory)
+            self.assertEqual(config.paths.accounts_dir, self.directory / "codex_accounts")
+            self.assertEqual(config.environment.mounts, (
+                rf.ServerMount(self.directory / "resources", "/resources"),
+            ))
+            # The shared helper's omitted paths argument must also be resolved
+            # at call time, not when this test imported the module.
+            environment = rf.parse_environment_config(settings, selected)
+            self.assertEqual(environment.mounts, config.environment.mounts)
+
+    def test_relative_root_and_explicit_config_use_caller_cwd_independently(self) -> None:
+        with patch("os.getcwd", return_value=str(self.directory)):
+            for controller in CONTROLLERS:
+                args = controller.parse_args(["--run-root", "experiment with spaces", "--run-config", "chosen.yaml"])
+                paths = rf.RunPaths(args.run_root)
+                self.assertEqual(paths.root, self.directory / "experiment with spaces")
+                self.assertEqual(paths.resolve_config(None), paths.root / "run_config.yaml")
+                self.assertEqual(paths.resolve_config(args.run_config), self.directory / "chosen.yaml")
+                self.assertEqual(paths.resolve_config(self.config_path), self.config_path)
+
+    def test_external_root_uses_its_accounts_but_source_agent_build_settings(self) -> None:
+        (self.paths.accounts_dir / "external_only").mkdir()
+        fake_agent = self.directory / "src/agents/agent_v1_08_wstop3"
+        fake_agent.mkdir(parents=True)
+        (fake_agent / "Dockerfile").write_text("FROM scratch\nARG WRONG_VERSION\n")
+        self.write_config(agent="agent_v1_08_wstop3", accounts=["external_only"],
+                          agent_docker_build_args={"CODEX_VERSION": "0.166.0"})
+        for controller in CONTROLLERS:
+            config = controller.parse_run_config(self.config_path, paths=self.paths)
+            self.assertEqual(config.paths, self.paths)
+            self.assertEqual(config.agent_docker_build_args, {"CODEX_VERSION": "0.166.0"})
+        self.assertEqual(rf.agent_directory("agent_v1_08_wstop3"), ROOT / "src/agents/agent_v1_08_wstop3")
+        self.assertEqual(rb.CHECK_CODEX_ACCOUNT_SCRIPT, ROOT / "codex_accounts/check_account.sh")
+        self.assertEqual(rb.CLEAN_CODEX_ACCOUNT_SCRIPT, ROOT / "codex_accounts/clean_account.sh")
+        self.assertEqual(rb.CHECK_CODEX_API_KEY_SCRIPT, ROOT / "codex_accounts/check_codex_with_api_key.sh")
+
+    def test_shared_controller_parse_each_environment_without_loading_its_dependencies(self) -> None:
         with patch.dict(sys.modules, {"arc_agi": None, "arcengine": None}):
             for name, game, parameters in (
                 ("arc3", "ls20", {"competition": False, "tag": "api-test"}),
@@ -46,28 +114,76 @@ class RunConfigurationTest(unittest.TestCase):
                 self.write_config(environment=name, games=[game], environment_parameters=parameters)
                 for controller in CONTROLLERS:
                     with self.subTest(controller=controller.__name__, environment=name):
-                        config = controller.parse_run_config(self.config_path)
+                        config = controller.parse_run_config(self.config_path, paths=self.paths)
                         self.assertEqual(config.environment, rf.EnvironmentConfig(name, parameters, []))
                         self.assertEqual(config.games, [game])
 
     def test_supplied_config_runs_one_noncompetition_arc3_game(self) -> None:
         for controller in CONTROLLERS:
-            config = controller.parse_run_config(ROOT / "run_config_arc3.yaml")
+            config = controller.parse_run_config(ROOT / "run_config_examples/run_config_arc3.yaml", paths=self.paths)
             self.assertEqual(config.games, ["ls20"])
             self.assertEqual(
                 config.environment,
                 rf.EnvironmentConfig("arc3", {"competition": False, "tag": "api-test"}, ["ARC_API_KEY"]),
             )
-            self.assertEqual(config.parsed_run_config["model"], "gpt-5.6-sol")
-            self.assertEqual(config.parsed_run_config["reasoning_effort"], "max")
+            self.assertEqual(config.agent_parameters["model"], "gpt-5.6-sol")
+            self.assertEqual(config.agent_parameters["reasoning_effort"], "max")
+            self.assertNotIn("model", config.parsed_run_config)
 
     def test_parameters_and_variable_allowlist_default_to_empty(self) -> None:
         self.write_config()
         with patch.dict(os.environ, {}, clear=True):
             for controller in CONTROLLERS:
-                config = controller.parse_run_config(self.config_path)
+                config = controller.parse_run_config(self.config_path, paths=self.paths)
                 self.assertEqual(config.environment, rf.EnvironmentConfig("example", {}, []))
+                self.assertEqual(config.agent_parameters, {})
+                self.assertIs(config.agent_parameters, config.parsed_run_config["agent_parameters"])
                 rf.verify_environment_variables(config.environment)
+
+    def test_api_backend_uses_the_shared_parser_without_an_account_pool(self) -> None:
+        settings = self.write_config(backend=rb.CODEX_API_KEY)
+        settings.pop("accounts")
+        self.config_path.write_text(yaml.safe_dump(settings), encoding="utf-8")
+        config = accounts_controller.parse_run_config(self.config_path, paths=self.paths)
+        self.assertEqual(config.backend, rb.CODEX_API_KEY)
+        self.assertEqual(config.accounts, [])
+        self.assertEqual(config.environment, rf.EnvironmentConfig("example", {}, []))
+        self.assertEqual(config.max_parallel_games, "all")
+
+    def test_server_timeouts_default_to_disabled_and_accept_seconds_or_null(self) -> None:
+        for key in ("server_inactivity_timeout_seconds", "server_terminal_grace_seconds"):
+            for settings in ({}, {key: None}, {key: 600}, {key: 0.5}):
+                self.write_config(**settings)
+                for controller in CONTROLLERS:
+                    with self.subTest(controller=controller.__name__, key=key, settings=settings):
+                        config = controller.parse_run_config(self.config_path, paths=self.paths)
+                        self.assertEqual(getattr(config, key), settings.get(key))
+                        self.assertNotIn(key, config.environment.parameters)
+
+    def test_server_timeouts_reject_invalid_values(self) -> None:
+        for key in ("server_inactivity_timeout_seconds", "server_terminal_grace_seconds"):
+            for value in (0, -1, True, False, "600", "", float("inf"), float("nan"), [], {}, 10**400):
+                self.write_config(**{key: value})
+                for controller in CONTROLLERS:
+                    with self.subTest(controller=controller.__name__, key=key, value=value):
+                        with self.assertRaisesRegex(RuntimeError, key):
+                            controller.parse_run_config(self.config_path, paths=self.paths)
+
+    def test_server_timeouts_can_be_configured_independently_together(self) -> None:
+        account = self.directory / "opencode_chatgpt_accounts" / "codex01"
+        account.mkdir(parents=True)
+        (account / "opencode.db").touch()
+        for backend in sorted(rb.BACKENDS):
+            with self.subTest(backend=backend):
+                self.write_config(
+                    backend=backend,
+                    agent="opencode_agent_v1" if backend == rb.OPENCODE_CHATGPT else "agent_v1",
+                    agent_parameters={"model": "test-model", "reasoning_effort": "medium"},
+                    server_inactivity_timeout_seconds=1800, server_terminal_grace_seconds=600,
+                )
+                config = accounts_controller.parse_run_config(self.config_path, paths=self.paths)
+                self.assertEqual(config.server_inactivity_timeout_seconds, 1800)
+                self.assertEqual(config.server_terminal_grace_seconds, 600)
 
     def test_runner_defaults_preserve_existing_byte_limits(self) -> None:
         expected = rf.RunnerConfig(10737418240, 2147483648, 2147483648)
@@ -75,14 +191,74 @@ class RunConfigurationTest(unittest.TestCase):
             self.write_config(**settings)
             for controller in CONTROLLERS:
                 with self.subTest(settings=settings, controller=controller.__name__):
-                    self.assertEqual(controller.parse_run_config(self.config_path).runner, expected)
+                    self.assertEqual(controller.parse_run_config(self.config_path, paths=self.paths).runner, expected)
+
+    def test_agent_docker_build_args_default_to_empty_for_all_agents(self) -> None:
+        for agent in ("agent_v1", "agent_v1_01_wstop", "agent_v1_08_wstop3", "test_arc3_agent_v1_02_wstop_wreset"):
+            for settings in ({}, {"agent_docker_build_args": {}}):
+                self.write_config(agent=agent, **settings)
+                for controller in CONTROLLERS:
+                    with self.subTest(agent=agent, settings=settings, controller=controller.__name__):
+                        self.assertEqual(controller.parse_run_config(self.config_path, paths=self.paths).agent_docker_build_args, {})
+
+    def test_shared_controller_accept_codex_version_for_opted_in_agents(self) -> None:
+        arguments = {"CODEX_VERSION": "0.153.4"}
+        for agent in ("agent_v1", "agent_v1_01_wstop", "agent_v1_08_wstop3"):
+            self.write_config(agent=agent, agent_docker_build_args=arguments)
+            for controller in CONTROLLERS:
+                with self.subTest(agent=agent, controller=controller.__name__):
+                    config = controller.parse_run_config(self.config_path, paths=self.paths)
+                    self.assertEqual(config.agent_docker_build_args, arguments)
+                    self.assertEqual(config.parsed_run_config["agent_docker_build_args"], arguments)
+
+    def test_agent_docker_build_args_are_generic_and_preserve_string_values(self) -> None:
+        agent = self.directory / "agents/custom_agent"
+        agent.mkdir(parents=True)
+        (agent / "prepare_run.py").touch()
+        (agent / "Dockerfile").write_text(
+            "FROM scratch\nARG TOOL_VERSION=1\n  arg BUILD_LABEL\nARG EMPTY=default\n",
+            encoding="utf-8",
+        )
+        arguments = {"TOOL_VERSION": "2.0-beta.1", "BUILD_LABEL": "spaces = $HOME\nsecond line", "EMPTY": ""}
+        self.write_config(agent="custom_agent", agent_docker_build_args=arguments)
+        with patch.object(rf, "AGENTS_DIR", agent.parent):
+            for controller in CONTROLLERS:
+                self.assertEqual(controller.parse_run_config(self.config_path, paths=self.paths).agent_docker_build_args, arguments)
+
+    def test_agent_docker_build_args_reject_invalid_mappings_names_and_values(self) -> None:
+        invalid = [None, False, [], "CODEX_VERSION=0.153.4", 2]
+        invalid.extend({name: "value"} for name in (None, 1, "", "BAD-NAME", "CODEX_VERSION=bad", "CODEX_VERSION\n"))
+        invalid.extend({"CODEX_VERSION": value} for value in (None, True, 1, 1.5, [], {}, "bad\0value"))
+        for arguments in invalid:
+            self.write_config(agent="agent_v1_08_wstop3", agent_docker_build_args=arguments)
+            for controller in CONTROLLERS:
+                with self.subTest(arguments=arguments, controller=controller.__name__):
+                    with self.assertRaisesRegex(RuntimeError, "agent_docker_build_args"):
+                        controller.parse_run_config(self.config_path, paths=self.paths)
+
+    def test_agent_docker_build_args_reject_reserved_and_undeclared_names(self) -> None:
+        for name in ("USER_ID", "GROUP_ID", "CODEX_VERISON", "codex_version"):
+            self.write_config(agent="agent_v1_08_wstop3", agent_docker_build_args={name: "123"})
+            for controller in CONTROLLERS:
+                with self.subTest(name=name, controller=controller.__name__):
+                    expected = "managed by the controller" if name in {"USER_ID", "GROUP_ID"} else "does not declare ARG"
+                    with self.assertRaisesRegex(RuntimeError, expected):
+                        controller.parse_run_config(self.config_path, paths=self.paths)
+
+    def test_wreset_agent_does_not_accept_codex_version_override(self) -> None:
+        self.write_config(agent="test_arc3_agent_v1_02_wstop_wreset",
+                          agent_docker_build_args={"CODEX_VERSION": "0.153.4"})
+        for controller in CONTROLLERS:
+            with self.subTest(controller=controller.__name__):
+                with self.assertRaisesRegex(RuntimeError, "does not declare ARG CODEX_VERSION"):
+                    controller.parse_run_config(self.config_path, paths=self.paths)
 
     def test_supplied_runner_example_uses_defaults(self) -> None:
         for controller in CONTROLLERS:
-            config = controller.parse_run_config(ROOT / "run_config.yaml")
+            config = controller.parse_run_config(ROOT / "run_config_examples/run_config.yaml", paths=self.paths)
             self.assertNotIn("runner", config.parsed_run_config)
-            self.assertNotIn("recovery_delay_seconds", config.parsed_run_config)
-            self.assertNotIn("max_recovery_attempts", config.parsed_run_config)
+            self.assertNotIn("recovery_delay_seconds", config.agent_parameters)
+            self.assertNotIn("max_recovery_attempts", config.agent_parameters)
             self.assertEqual(config.runner, rf.RunnerConfig())
 
     def test_runner_accepts_fractions_and_defaults_each_missing_setting(self) -> None:
@@ -98,7 +274,7 @@ class RunConfigurationTest(unittest.TestCase):
             self.write_config(runner=runner)
             for controller in CONTROLLERS:
                 with self.subTest(runner=runner, controller=controller.__name__):
-                    config = controller.parse_run_config(self.config_path)
+                    config = controller.parse_run_config(self.config_path, paths=self.paths)
                     self.assertEqual(config.runner, expected)
                     self.assertEqual(config.parsed_run_config["runner"], runner)
 
@@ -108,7 +284,7 @@ class RunConfigurationTest(unittest.TestCase):
             for controller in CONTROLLERS:
                 with self.subTest(runner=runner, controller=controller.__name__):
                     with self.assertRaisesRegex(RuntimeError, "runner"):
-                        controller.parse_run_config(self.config_path)
+                        controller.parse_run_config(self.config_path, paths=self.paths)
 
     def test_runner_rejects_invalid_memory_values(self) -> None:
         for key in ("container_memory_gib", "process_data_soft_limit_gib", "process_data_hard_limit_gib"):
@@ -118,7 +294,7 @@ class RunConfigurationTest(unittest.TestCase):
                 for controller in CONTROLLERS:
                     with self.subTest(key=key, value=value, controller=controller.__name__):
                         with self.assertRaisesRegex(RuntimeError, f"runner.{key}"):
-                            controller.parse_run_config(self.config_path)
+                            controller.parse_run_config(self.config_path, paths=self.paths)
 
     def test_runner_rejects_soft_limit_above_hard_limit_including_defaults(self) -> None:
         for runner in ({"process_data_soft_limit_gib": 3}, {"process_data_hard_limit_gib": 1},
@@ -127,23 +303,24 @@ class RunConfigurationTest(unittest.TestCase):
             for controller in CONTROLLERS:
                 with self.subTest(runner=runner, controller=controller.__name__):
                     with self.assertRaisesRegex(RuntimeError, "soft_limit_gib.*less than or equal to.*hard_limit_gib"):
-                        controller.parse_run_config(self.config_path)
+                        controller.parse_run_config(self.config_path, paths=self.paths)
 
     def test_account_fast_service_tier_defaults_to_false_and_accepts_booleans(self) -> None:
         self.write_config()
-        self.assertIs(accounts_controller.parse_run_config(self.config_path).codex_account_fast_service_tier, False)
+        self.assertIs(accounts_controller.parse_run_config(self.config_path, paths=self.paths).codex_account_fast_service_tier, False)
         for enabled in (True, False):
             with self.subTest(enabled=enabled):
-                self.write_config(codex_account_fast_service_tier=enabled)
-                config = accounts_controller.parse_run_config(self.config_path)
+                self.write_config(agent_parameters={"codex_account_fast_service_tier": enabled})
+                config = accounts_controller.parse_run_config(self.config_path, paths=self.paths)
                 self.assertIs(config.codex_account_fast_service_tier, enabled)
+                self.assertIs(config.agent_parameters["codex_account_fast_service_tier"], enabled)
 
     def test_account_fast_service_tier_rejects_non_booleans(self) -> None:
         for value in (None, 0, 1, "true", "false", [], {}):
             with self.subTest(value=value):
-                self.write_config(codex_account_fast_service_tier=value)
+                self.write_config(agent_parameters={"codex_account_fast_service_tier": value})
                 with self.assertRaisesRegex(RuntimeError, "codex_account_fast_service_tier.*must be a boolean"):
-                    accounts_controller.parse_run_config(self.config_path)
+                    accounts_controller.parse_run_config(self.config_path, paths=self.paths)
 
     def test_nested_parameters_are_preserved_without_environment_specific_interpretation(self) -> None:
         parameters = {
@@ -191,13 +368,13 @@ class RunConfigurationTest(unittest.TestCase):
             for controller in CONTROLLERS:
                 with self.subTest(key=key, controller=controller.__name__):
                     with self.assertRaisesRegex(RuntimeError, "environment_parameters"):
-                        controller.parse_run_config(self.config_path)
+                        controller.parse_run_config(self.config_path, paths=self.paths)
 
     def test_duplicate_games_remain_rejected(self) -> None:
         self.write_config(games=["counter", "counter"])
         for controller in CONTROLLERS:
             with self.assertRaisesRegex(RuntimeError, "games must be unique"):
-                controller.parse_run_config(self.config_path)
+                controller.parse_run_config(self.config_path, paths=self.paths)
 
     def test_variables_are_names_only_and_invalid_entries_are_not_echoed(self) -> None:
         secret = "secret-value-must-not-be-printed"
@@ -232,16 +409,15 @@ class RunConfigurationTest(unittest.TestCase):
             self.assertEqual(config.variables, ["API_KEY", "EMPTY_SETTING"])
             self.assertNotIn("private-value", repr(config))
 
-    def test_both_controllers_resolve_server_mounts_from_project_root(self) -> None:
+    def test_shared_controller_resolve_server_mounts_from_run_root(self) -> None:
         socket_dir = self.directory / "run_tb" / "socket with spaces"
         socket_dir.mkdir(parents=True)
         self.write_config(environment="terminal_bench", games=["terminal-bench-2.1-fix-git"],
                           server_mounts=[{"source": "run_tb/socket with spaces", "target": "/run/terminal-bench"}])
-        with patch.object(rf, "ROOT", self.directory):
-            for controller in CONTROLLERS:
-                config = controller.parse_run_config(self.config_path)
-                self.assertEqual(config.environment.mounts,
-                                 (rf.ServerMount(socket_dir, "/run/terminal-bench"),))
+        for controller in CONTROLLERS:
+            config = controller.parse_run_config(self.config_path, paths=self.paths)
+            self.assertEqual(config.environment.mounts,
+                             (rf.ServerMount(socket_dir, "/run/terminal-bench"),))
 
     def test_invalid_mounts_fail_before_launch(self) -> None:
         existing = str(self.directory)

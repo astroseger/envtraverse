@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, chdir, contextmanager, nullcontext
 from dataclasses import replace
 import io
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -19,29 +20,42 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import run_controller as accounts_controller
-import run_controller_with_api_key as api_controller
-import run_funs as rf
-from agent_api import AgentMount
+import run_controller as controller
+from src.controller import run_backends as rb
+from src.account_locks import account_lock
+from src.controller import run_funs as rf
+from src.agent_api import AgentMount
 
-CONTROLLERS = (accounts_controller, api_controller)
+BACKENDS = (rb.CODEX_CHATGPT, rb.CODEX_API_KEY)
 IMAGES = rf.RunImages.create()
 
 
-def make_config(controller, *, variables=()):
+def make_config(backend_name, *, variables=(), paths=None):
+    paths = rf.RunPaths() if paths is None else paths
     settings = dict(
-        games=["counter"],
+        games=["counter"], paths=replace(paths, backend=backend_name), backend=backend_name,
         environment=rf.EnvironmentConfig("example", {"target": 2}, list(variables)),
         agent="agent_v1",
-        parsed_run_config={"agent": "agent_v1", "model": "test-model", "reasoning_effort": "medium"},
+        parsed_run_config={"agent": "agent_v1", "agent_parameters": {
+            "model": "test-model", "reasoning_effort": "medium",
+        }},
     )
-    if controller is accounts_controller:
+    if backend_name == rb.CODEX_CHATGPT:
         settings["accounts"] = ["codex01"]
     return controller.RunConfig(**settings)
 
 
-def example_preparation(alias="alias", model="test-model", effort="medium"):
-    game_dir = rf.RUN_DIR / alias
+def make_backend(config):
+    backend = rb.create_backend(config)
+    # Launch tests mock account helpers. Reservation itself is covered by the
+    # account-lock tests, and no unit test may inspect real Docker containers.
+    backend.account_locks = {account: 123 for account in config.accounts}
+    return backend
+
+
+def example_preparation(alias="alias", model="test-model", effort="medium", *, paths=None):
+    paths = rf.RunPaths() if paths is None else paths
+    game_dir = paths.run_dir / alias
     return rf.LaunchPreparation(
         command=["python3", "agent_runner.py", alias, "--model", model, "--reasoning-effort", effort],
         mounts=[AgentMount(game_dir / "client", "/client"),
@@ -50,8 +64,10 @@ def example_preparation(alias="alias", model="test-model", effort="medium"):
     )
 
 
-def prepare_game(alias, environment):
-    game_dir = rf.prepare_game_directory(alias)
+def prepare_game(alias, environment, *, paths=None):
+    paths = rf.RunPaths() if paths is None else paths
+    paths.run_dir.mkdir(exist_ok=True)
+    game_dir = rf.prepare_game_directory(alias, paths=paths)
     rf.prepare_agent_run(
         "agent_v1", game_dir, f"http://env-server:{rf.SERVER_PORT}", alias,
         {"model": "gpt-5.6-sol", "reasoning_effort": "max"},
@@ -65,10 +81,73 @@ def environment_arguments(command):
 
 
 class LauncherTest(unittest.TestCase):
+    def test_backend_runs_keep_outputs_in_explicit_or_invocation_root(self) -> None:
+        for backend_name, mode in ((backend, mode) for backend in BACKENDS
+                                   for mode in ("explicit_root", "cwd", "external_config")):
+            with self.subTest(backend=backend_name, mode=mode), tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+                paths = rf.RunPaths(Path(directory) / "experiment with spaces", backend=backend_name)
+                (paths.accounts_dir / "codex01").mkdir(parents=True)
+                (paths.root / "resources").mkdir()
+                selected_config = (Path(directory) / "selected.yaml") if mode == "external_config" else paths.run_config
+                selected_config.write_text(
+                    f"backend: {backend_name}\n"
+                    "agent: agent_v1\nenvironment: example\ngames: [counter]\naccounts: [codex01]\n"
+                    "agent_parameters:\n  model: test-model\n  reasoning_effort: medium\n"
+                    "server_mounts: [{source: resources, target: /resources}]\n"
+                )
+                logger = logging.Logger("run-root-test")
+                stack.enter_context(patch.object(rf, "LOGGER", logger))
+                stack.enter_context(patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}))
+                for name in ("verify_container_names_available", "verify_network_names_available", "build_dockers", "remove_run_images"):
+                    stack.enter_context(patch.object(rf, name))
+                stack.enter_context(patch.object(rf, "image_exists", return_value=False))
+                preflight = "verify_codex_accounts" if backend_name == rb.CODEX_CHATGPT else "verify_codex_api_key"
+                stack.enter_context(patch.object(rb, preflight))
+                stack.enter_context(patch.object(rb.RunBackend, "reserve", return_value=nullcontext()))
+                if backend_name == rb.CODEX_API_KEY:
+                    stack.enter_context(patch.object(rb, "confirm_api_key_run"))
+                stack.enter_context(patch.object(rf.subprocess, "run", side_effect=AssertionError("Unexpected subprocess")))
+                stack.enter_context(patch.object(rf.subprocess, "Popen", side_effect=AssertionError("Unexpected subprocess")))
+
+                def schedule(config, _names, _mapping, *, images, backend):
+                    self.assertEqual(config.paths, paths)
+                    self.assertEqual(config.environment.mounts,
+                                     (rf.ServerMount(paths.root / "resources", "/resources"),))
+                    game = rf.prepare_game_directory("alias", paths=config.paths)
+                    rf.prepare_agent_run(config.agent, game, "http://server:8879", "alias", config.agent_parameters)
+                    self.assertEqual(json.loads((paths.run_dir / "docker_images.json").read_text())["agent"], images.agent)
+                    return 0
+
+                stack.enter_context(patch.object(controller, "run_scheduler", side_effect=schedule))
+                if mode == "explicit_root":
+                    result = controller.main(["--run-root", str(paths.root)])
+                else:
+                    with chdir(paths.root):
+                        arguments = ["--run-config", str(selected_config)] if mode == "external_config" else []
+                        result = controller.main(arguments)
+                for handler in logger.handlers:
+                    stack.callback(handler.close)
+                self.assertEqual(result, 0)
+                self.assertIn(str(paths.root), paths.runner_log.read_text())
+                self.assertTrue((paths.run_dir / "alias/client/client_config.json").is_file())
+                self.assertTrue((paths.run_dir / "alias/run/agent.py").is_file())
+                self.assertFalse(paths.run_tb_dir.exists())
+
+    def test_account_preflight_runs_source_script_with_external_account_path(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            paths = rf.RunPaths(Path(directory))
+            config = make_config(rb.CODEX_CHATGPT, paths=paths)
+            with patch.object(rb, "run_reserved_live_command") as run:
+                rb.verify_codex_accounts(config, {"codex01": 123})
+            run.assert_called_once_with(
+                ["bash", str(ROOT / "codex_accounts/check_account.sh"),
+                 str(paths.accounts_dir / "codex01"), "--lock-fd", "123"], 123,
+            )
+
     def test_server_and_client_configuration_use_the_same_nondefault_port(self) -> None:
-        with tempfile.TemporaryDirectory() as directory, patch.object(rf, "RUN_DIR", Path(directory)), patch.object(rf, "SERVER_PORT", 19234):
-            for index, controller in enumerate(CONTROLLERS):
-                game_dir = prepare_game(str(index), "example")
+        with tempfile.TemporaryDirectory() as directory, patch.object(rf, "SERVER_PORT", 19234):
+            for index, backend_name in enumerate(BACKENDS):
+                game_dir = prepare_game(str(index), "example", paths=rf.RunPaths(Path(directory)))
                 config = json.loads((game_dir / "client" / "client_config.json").read_text(encoding="utf-8"))
                 self.assertEqual(config["server_url"], "http://env-server:19234")
             command = rf.docker_server_command("env-server", "internet", "internal", rf.EnvironmentConfig("example", {}, []), "alias", "counter", image=IMAGES.server)
@@ -89,7 +168,7 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual(command[command.index("--game-id") + 1], "ls20")
         self.assertEqual(command[command.index("--game-alias") + 1], "public-alias")
         self.assertFalse(any("GAME_ID_MAPPING_JSON" in value for value in forwarded))
-        self.assertIn(f"{rf.RUN_DIR / 'public-alias' / 'server'}:/data", command)
+        self.assertIn(f"{rf.RunPaths().run_dir / 'public-alias' / 'server'}:/data", command)
         self.assertEqual([command[i + 1] for i, part in enumerate(command) if part == "--network"], ["internet", "internal"])
         self.assertNotIn("-p", command)
         self.assertNotIn("private-key", repr(command))
@@ -97,6 +176,28 @@ class LauncherTest(unittest.TestCase):
         self.assertNotIn("OPENAI_API_KEY", repr(command))
         self.assertLess(command.index("ARC_API_KEY"), command.index(IMAGES.server))
         self.assertIn("--pull=never", command)
+        self.assertNotIn("--inactivity-timeout-seconds", command)
+        self.assertNotIn("--terminal-grace-seconds", command)
+
+    def test_server_launch_forwards_timeouts_separately_from_environment_parameters(self) -> None:
+        environment = rf.EnvironmentConfig("example", {"target": 2}, [])
+        for inactivity, grace in ((1800, 600), (None, 600), (1800, None)):
+            with (
+                self.subTest(inactivity=inactivity, grace=grace),
+                patch.object(rf.subprocess, "Popen") as popen,
+                patch.object(rf, "log_info"),
+            ):
+                rf.start_server(
+                    "server", "internet", "internal", environment, "alias", "counter", image=IMAGES.server,
+                    server_inactivity_timeout_seconds=inactivity, server_terminal_grace_seconds=grace,
+                )
+            command = popen.call_args.args[0]
+            for flag, value in (("--inactivity-timeout-seconds", inactivity), ("--terminal-grace-seconds", grace)):
+                if value is None:
+                    self.assertNotIn(flag, command)
+                else:
+                    self.assertEqual(command[command.index(flag) + 1], str(value))
+            self.assertEqual(json.loads(command[command.index("--parameters") + 1]), {"target": 2})
 
     def test_terminal_bench_mount_is_server_only_and_ids_are_per_game(self) -> None:
         source = ROOT / "run_tb/socket"
@@ -111,12 +212,14 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(json.loads(command[command.index("--parameters") + 1]), {"session_id": alias})
         self.assertEqual(environment.parameters, {})
         commands = [rf.docker_proxy_command("proxy", "internet", "internal", image=IMAGES.proxy)]
-        commands.append(accounts_controller.docker_agent_command(
+        commands.append(controller.docker_agent_command(
             "codex01", "agent", "internal", "server", "proxy", example_preparation(), agent_image=IMAGES.agent,
+            backend=make_backend(make_config(rb.CODEX_CHATGPT)),
         ))
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-only"}):
-            commands.append(api_controller.docker_agent_command(
-                "agent", "internal", "server", "proxy", example_preparation(), agent_image=IMAGES.agent,
+            commands.append(controller.docker_agent_command(
+                "api-worker-0", "agent", "internal", "server", "proxy", example_preparation(),
+                agent_image=IMAGES.agent, backend=make_backend(make_config(rb.CODEX_API_KEY)),
             ))
         for command in commands:
             self.assertNotIn(str(source), repr(command))
@@ -160,13 +263,14 @@ class LauncherTest(unittest.TestCase):
             popen.assert_not_called()
 
     def test_both_controllers_fail_missing_variables_before_docker_or_workspace_changes(self) -> None:
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), ExitStack() as stack:
-                config = make_config(controller, variables=["ENVIRONMENT_API_KEY"])
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name), ExitStack() as stack:
+                config = make_config(backend_name, variables=["ENVIRONMENT_API_KEY"])
                 stack.enter_context(patch.dict(os.environ, {"OPENAI_API_KEY": "agent-only-key"}, clear=True))
                 stack.enter_context(patch.object(controller, "parse_run_config", return_value=config))
-                if controller is api_controller:
-                    stack.enter_context(patch.object(controller, "confirm_api_key_run"))
+                stack.enter_context(patch.object(rb.RunBackend, "reserve", return_value=nullcontext()))
+                if backend_name == rb.CODEX_API_KEY:
+                    stack.enter_context(patch.object(rb, "confirm_api_key_run"))
                 checks = [
                     stack.enter_context(patch.object(rf, method))
                     for method in (
@@ -183,11 +287,12 @@ class LauncherTest(unittest.TestCase):
                     check.assert_not_called()
 
     def test_both_controllers_can_launch_example_without_arc_credentials(self) -> None:
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), ExitStack() as stack:
-                config = make_config(controller)
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name), ExitStack() as stack:
+                config = make_config(backend_name)
                 stack.enter_context(patch.dict(os.environ, {"OPENAI_API_KEY": "agent-only-key"}, clear=True))
                 stack.enter_context(patch.object(controller, "parse_run_config", return_value=config))
+                stack.enter_context(patch.object(rb.RunBackend, "reserve", return_value=nullcontext()))
                 for method in (
                     "verify_container_names_available", "verify_network_names_available",
                     "prepare_run_root", "setup_runner_logging", "make_run_writable",
@@ -197,22 +302,27 @@ class LauncherTest(unittest.TestCase):
                 build.return_value.__enter__.return_value = IMAGES
                 stack.enter_context(patch.object(rf, "LOGGER"))
                 scheduler = stack.enter_context(patch.object(controller, "run_scheduler", return_value=0))
-                if controller is api_controller:
-                    confirmation = stack.enter_context(patch.object(controller, "confirm_api_key_run"))
-                    stack.enter_context(patch.object(controller, "verify_codex_api_key"))
+                if backend_name == rb.CODEX_API_KEY:
+                    confirmation = stack.enter_context(patch.object(rb, "confirm_api_key_run"))
+                    stack.enter_context(patch.object(rb, "verify_codex_api_key"))
                 else:
-                    stack.enter_context(patch.object(controller, "verify_codex_accounts"))
+                    stack.enter_context(patch.object(rb, "verify_codex_accounts"))
                 self.assertEqual(controller.main([]), 0)
-                build.assert_called_once_with("example", "agent_v1")
-                self.assertEqual(scheduler.call_args.kwargs, {"images": IMAGES})
+                build.assert_called_once_with("example", "agent_v1", agent_docker_build_args={}, paths=config.paths)
+                self.assertEqual(scheduler.call_args.kwargs["images"], IMAGES)
+                self.assertEqual(scheduler.call_args.kwargs["backend"].config, config)
                 self.assertIs(scheduler.call_args.args[0], config)
-                if controller is api_controller:
+                if backend_name == rb.CODEX_API_KEY:
                     confirmation.assert_called_once_with()
 
-    def test_both_schedulers_pass_environment_to_server_and_workspace_setup(self) -> None:
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), ExitStack() as stack:
-                config = make_config(controller)
+    def test_all_backends_forward_server_timeouts_and_prepare_workspace(self) -> None:
+        for backend_name in (*BACKENDS, rb.OPENCODE_CHATGPT):
+            with self.subTest(backend=backend_name), ExitStack() as stack:
+                config = replace(make_config(backend_name), server_inactivity_timeout_seconds=1800,
+                                 server_terminal_grace_seconds=600)
+                if backend_name == rb.OPENCODE_CHATGPT:
+                    config = replace(config, agent="opencode_agent_v1", accounts=["opencode01"])
+                backend = make_backend(config)
                 names = rf.build_container_names(config.games)
                 mapping = {"public-alias": "counter"}
                 for method in ("create_network", "remove_network", "stop_all", "stop_container", "log_info"):
@@ -232,85 +342,103 @@ class LauncherTest(unittest.TestCase):
                         return_value=rf.RunningContainer("agent-container", Mock(poll=Mock(return_value=0))),
                     )
                 )
-                self.assertEqual(controller.run_scheduler(config, names, mapping, images=IMAGES), 0)
+                self.assertEqual(controller.run_scheduler(config, names, mapping, images=IMAGES, backend=backend), 0)
                 server.assert_called_once_with(
                     names.servers["counter"], names.internet_network, names.internal_network,
                     config.environment, "public-alias", "counter",
-                    image=IMAGES.server,
+                    image=IMAGES.server, paths=config.paths,
+                    server_inactivity_timeout_seconds=1800, server_terminal_grace_seconds=600,
                 )
-                prepare.assert_called_once_with("public-alias")
+                prepare.assert_called_once_with("public-alias", paths=config.paths)
                 prepare_agent.assert_called_once_with(
-                    "agent_v1", rf.RUN_DIR / "public-alias",
-                    f"http://{names.servers['counter']}:{rf.SERVER_PORT}", "public-alias", config.parsed_run_config,
+                    config.agent, rf.RunPaths().run_dir / "public-alias",
+                    f"http://{names.servers['counter']}:{rf.SERVER_PORT}", "public-alias", config.agent_parameters,
                     initial_files_dir=None,
                 )
                 self.assertIs(game.call_args.args[-1], prepare_agent.return_value)
-                expected_kwargs = {"agent_image": IMAGES.agent, "runner": config.runner}
-                if controller is accounts_controller:
-                    expected_kwargs["fast_service_tier"] = False
-                self.assertEqual(game.call_args.kwargs, expected_kwargs)
+                self.assertEqual(game.call_args.kwargs["agent_image"], IMAGES.agent)
+                self.assertIs(game.call_args.kwargs["backend"], backend)
+                self.assertTrue(callable(game.call_args.kwargs["check_cancelled"]))
 
     def test_controllers_choose_account_slots_or_one_slot_per_game(self) -> None:
         mapping = {"alias-one": "first", "alias-two": "second", "alias-three": "third"}
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__):
-                config = replace(make_config(controller), games=list(mapping.values()))
-                if controller is accounts_controller:
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name):
+                config = replace(make_config(backend_name), games=list(mapping.values()))
+                if backend_name == rb.CODEX_CHATGPT:
                     config = replace(config, accounts=["codex01", "codex02"])
+                backend = make_backend(config)
                 names = rf.build_container_names(config.games)
                 with patch.object(rf, "run_scheduler", return_value=0) as scheduler, patch.object(controller, "start_agent") as launch, patch.object(rf, "prepare_agent_run", return_value=example_preparation()) as prepare:
-                    self.assertEqual(controller.run_scheduler(config, names, mapping, images=IMAGES), 0)
+                    self.assertEqual(controller.run_scheduler(config, names, mapping, images=IMAGES, backend=backend), 0)
                     self.assertEqual(scheduler.call_args.args, (config.environment, names, mapping))
                     self.assertEqual(scheduler.call_args.kwargs["images"], IMAGES)
-                    expected_slots = config.accounts if controller is accounts_controller else list(mapping)
+                    expected_slots = config.accounts if backend_name == rb.CODEX_CHATGPT else [
+                        "api-worker-0", "api-worker-1", "api-worker-2",
+                    ]
                     self.assertEqual(scheduler.call_args.kwargs["slots"], expected_slots)
                     callback = scheduler.call_args.kwargs["launch_agent"]
-                    callback(expected_slots[0], "alias-one", "first")
+                    check_cancelled = Mock()
+                    callback(expected_slots[0], "alias-one", "first", check_cancelled)
                     expected_args = (
-                        "alias-one", "first", names.agents["first"], names.internal_network,
+                        expected_slots[0], "alias-one", "first", names.agents["first"], names.internal_network,
                         names.servers["first"], names.proxy, prepare.return_value,
                     )
-                    expected_kwargs = {"agent_image": IMAGES.agent, "runner": config.runner}
-                    if controller is accounts_controller:
-                        expected_args = ("codex01", *expected_args)
-                        expected_kwargs["fast_service_tier"] = False
+                    expected_kwargs = {"agent_image": IMAGES.agent, "backend": backend,
+                                       "check_cancelled": check_cancelled}
                     launch.assert_called_once_with(*expected_args, **expected_kwargs)
 
     def test_scheduler_applies_service_tier_before_each_agent_launch(self) -> None:
         for enabled in (True, False):
             with self.subTest(enabled=enabled), ExitStack() as stack:
-                config = replace(make_config(accounts_controller), codex_account_fast_service_tier=enabled)
+                base = make_config(rb.CODEX_CHATGPT)
+                config = replace(base, codex_account_fast_service_tier=enabled, parsed_run_config={
+                    **base.parsed_run_config, "agent_parameters": {
+                        **base.agent_parameters, "codex_account_fast_service_tier": enabled,
+                    },
+                })
+                backend = make_backend(config)
                 names = rf.build_container_names(config.games)
                 scheduler = stack.enter_context(patch.object(rf, "run_scheduler", return_value=0))
                 stack.enter_context(patch.object(rf, "prepare_agent_run", return_value=example_preparation()))
                 stack.enter_context(patch.object(rf, "log_info"))
-                clean = stack.enter_context(patch.object(accounts_controller, "clean_codex_account"))
+                clean = stack.enter_context(patch.object(rb, "clean_codex_account"))
 
                 def launch(*_args, **_kwargs):
-                    clean.assert_called_once_with("codex01", fast_service_tier=enabled)
+                    clean.assert_called_once_with("codex01", account_lock_fd=123,
+                                                  fast_service_tier=enabled, paths=config.paths)
                     return Mock()
 
-                popen = stack.enter_context(patch.object(accounts_controller.subprocess, "Popen", side_effect=launch))
-                accounts_controller.run_scheduler(config, names, {"alias": "counter"}, images=IMAGES)
+                popen = stack.enter_context(patch.object(controller.subprocess, "Popen", side_effect=launch))
+                controller.run_scheduler(config, names, {"alias": "counter"}, images=IMAGES, backend=backend)
                 callback = scheduler.call_args.kwargs["launch_agent"]
                 for alias in ("first-attempt", "second-attempt"):
                     clean.reset_mock()
-                    callback("codex01", alias, "counter")
+                    callback("codex01", alias, "counter", lambda: None)
                 self.assertEqual(popen.call_count, 2)
 
     def test_account_cleanup_adds_fast_tier_without_duplicates_and_removes_it_when_disabled(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            accounts = Path(directory) / "accounts with spaces"
+            paths = rf.RunPaths(Path(directory) / "experiment with spaces")
+            accounts = paths.accounts_dir
             account = accounts / "codex01"
             account.mkdir(parents=True)
             auth = account / "auth.json"
             auth.write_text('{"test": "not a real account"}\n', encoding="utf-8")
             auth_contents = auth.read_bytes()
-            with patch.object(rf, "CODEX_ACCOUNTS_DIR", accounts):
+            binary_dir = Path(directory) / "bin"
+            binary_dir.mkdir()
+            docker = binary_dir / "docker"
+            docker.write_text('#!/bin/sh\n[ "$1" = ps ] && exit 0\nexit 99\n')
+            docker.chmod(0o755)
+            with patch.dict(os.environ, {"PATH": f"{binary_dir}:{os.environ['PATH']}"}), \
+                    account_lock(account, kind="codex") as descriptor:
                 for enabled in (False, True, True, False, True):
                     with self.subTest(enabled=enabled):
-                        # Exercise the real shell cleanup, only on this temporary account.
-                        accounts_controller.clean_codex_account("codex01", fast_service_tier=enabled)
+                        # Exercise the real shell cleanup and inherited lock,
+                        # only on this synthetic account with a fake Docker CLI.
+                        rb.clean_codex_account("codex01", account_lock_fd=descriptor,
+                                               fast_service_tier=enabled, paths=paths)
                         saved = tomllib.loads((account / "config.toml").read_text(encoding="utf-8"))
                         expected = {"web_search": "disabled"}
                         if enabled:
@@ -320,31 +448,31 @@ class LauncherTest(unittest.TestCase):
 
     def test_failed_account_cleanup_does_not_write_service_tier(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            account = Path(directory) / "codex01"
-            account.mkdir()
+            paths = rf.RunPaths(Path(directory))
+            account = paths.accounts_dir / "codex01"
+            account.mkdir(parents=True)
             config = account / "config.toml"
             original = 'web_search = "disabled"\n'
             config.write_text(original, encoding="utf-8")
-            with patch.object(rf, "CODEX_ACCOUNTS_DIR", Path(directory)), \
-                    patch.object(accounts_controller.subprocess, "run", return_value=Mock(returncode=1)), \
-                    self.assertLogs(rf.LOGGER, level="ERROR"), \
+            with patch.object(rb, "run_reserved_command", side_effect=RuntimeError("clean failed")), \
                     self.assertRaisesRegex(RuntimeError, "clean failed"):
-                accounts_controller.clean_codex_account("codex01", fast_service_tier=True)
+                rb.clean_codex_account("codex01", account_lock_fd=123, fast_service_tier=True, paths=paths)
             self.assertEqual(config.read_text(encoding="utf-8"), original)
 
     def test_agent_commands_do_not_receive_backend_variables_parameters_or_real_game_ids(self) -> None:
         names = rf.build_container_names(["ls20"])
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), patch.dict(
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name), patch.dict(
                 os.environ, {"ARC_API_KEY": "backend-key", "OPENAI_API_KEY": "agent-key"}
             ):
+                backend = make_backend(make_config(backend_name))
                 args = (
                     names.agents["ls20"], names.internal_network,
                     names.servers["ls20"], names.proxy, example_preparation("public-alias"),
                 )
                 command = controller.docker_agent_command(
-                    *(("codex01", *args) if controller is accounts_controller else args),
-                    agent_image=IMAGES.agent,
+                    "codex01" if backend_name == rb.CODEX_CHATGPT else "api-worker-0", *args,
+                    agent_image=IMAGES.agent, backend=backend,
                 )
                 # Host mount-source paths may contain the repository's name. Check the
                 # configuration and command actually supplied to the agent process.
@@ -353,13 +481,15 @@ class LauncherTest(unittest.TestCase):
                 for private in ("ARC_API_KEY", "backend-key", "ls20", "arc3", "--environment", "--parameters"):
                     self.assertNotIn(private, repr(agent_inputs))
                 self.assertNotIn("arc", " ".join(environment_arguments(command)).lower())
-                if controller is api_controller:
-                    self.assertIn("CODEX_API_KEY=agent-key", environment_arguments(command))
+                if backend_name == rb.CODEX_API_KEY:
+                    self.assertIn("CODEX_API_KEY", environment_arguments(command))
+                    self.assertEqual(backend.process_environment()["CODEX_API_KEY"], "agent-key")
+                    self.assertNotIn("agent-key", repr(command))
                 for variable in ("ENV_SERVER_URL", "ENV_OBSERVATIONS_DIR", "ENV_CLIENT_DIR"):
                     self.assertFalse(any(value.startswith(variable + "=") for value in environment_arguments(command)))
                 self.assertIn(f"HTTP_PROXY=http://{names.proxy}:{rf.PROXY_PORT}", environment_arguments(command))
                 mounts = [command[index + 1] for index, part in enumerate(command) if part == "-v"]
-                game_dir = rf.RUN_DIR / "public-alias"
+                game_dir = rf.RunPaths().run_dir / "public-alias"
                 self.assertIn(f"{game_dir / 'client'}:/client:rw", mounts)
                 self.assertIn(f"{game_dir / 'observations'}:/observations:rw", mounts)
                 self.assertIn(f"{game_dir / 'run'}:/home/user/run:rw", mounts)
@@ -367,13 +497,14 @@ class LauncherTest(unittest.TestCase):
                 self.assertEqual([command[i + 1] for i, part in enumerate(command) if part == "--network"], [names.internal_network])
 
     def test_agent_memory_limits_process_data_and_container_memory_not_address_space(self) -> None:
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name), patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
                 args = ("agent", "internal", "server", "proxy", example_preparation("alias", "gpt-5.6-sol", "max"))
-                if controller is accounts_controller:
-                    command = controller.docker_agent_command("codex01", *args, agent_image=IMAGES.agent)
-                else:
-                    command = controller.docker_agent_command(*args, agent_image=IMAGES.agent)
+                backend = make_backend(make_config(backend_name))
+                command = controller.docker_agent_command(
+                    "codex01" if backend_name == rb.CODEX_CHATGPT else "api-worker-0", *args,
+                    agent_image=IMAGES.agent, backend=backend,
+                )
                 self.assertIn("--pull=never", command)
                 image_index = command.index(IMAGES.agent)
                 self.assertEqual(command[command.index("--memory") + 1], "10737418240")
@@ -394,20 +525,21 @@ class LauncherTest(unittest.TestCase):
             "process_data_soft_limit_gib": 1.5,
             "process_data_hard_limit_gib": 3.25,
         }}, Path("config.yaml"))
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), ExitStack() as stack:
-                config = replace(make_config(controller), runner=runner)
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name), ExitStack() as stack:
+                config = replace(make_config(backend_name), runner=runner)
+                backend = make_backend(config)
                 names = rf.build_container_names(config.games)
                 scheduler = stack.enter_context(patch.object(rf, "run_scheduler", return_value=0))
                 stack.enter_context(patch.object(rf, "prepare_agent_run", return_value=example_preparation()))
                 stack.enter_context(patch.object(rf, "log_info"))
-                stack.enter_context(patch.object(accounts_controller, "clean_codex_account"))
+                stack.enter_context(patch.object(rb, "clean_codex_account"))
                 stack.enter_context(patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}))
                 popen = stack.enter_context(patch.object(controller.subprocess, "Popen"))
-                controller.run_scheduler(config, names, {"alias": "counter"}, images=IMAGES)
+                controller.run_scheduler(config, names, {"alias": "counter"}, images=IMAGES, backend=backend)
                 callback = scheduler.call_args.kwargs["launch_agent"]
                 for alias in ("first-game", "second-game"):
-                    callback("codex01", alias, "counter")
+                    callback("codex01", alias, "counter", lambda: None)
                 self.assertEqual(popen.call_count, 2)
                 for call in popen.call_args_list:
                     command = call.args[0]
@@ -425,11 +557,11 @@ class LauncherTest(unittest.TestCase):
         self.assertNotIn("ls20", " ".join(all_names))
 
     def test_both_controllers_copy_only_selected_helpers_and_keep_runtime_description_authoritative(self) -> None:
-        for controller in CONTROLLERS:
+        for backend_name in BACKENDS:
             for environment in ("arc3", "agimaze_single", "example"):
-                with self.subTest(controller=controller.__name__, environment=environment):
-                    with tempfile.TemporaryDirectory() as directory, patch.object(rf, "RUN_DIR", Path(directory)):
-                        game_dir = prepare_game("public-alias", environment)
+                with self.subTest(backend=backend_name, environment=environment):
+                    with tempfile.TemporaryDirectory() as directory:
+                        game_dir = prepare_game("public-alias", environment, paths=rf.RunPaths(Path(directory)))
                         workspace = game_dir / "run" / "workspace_init"
                         self.assertEqual(workspace.is_dir(), environment == "arc3")
                         self.assertFalse((workspace / "main_prompt.md").exists())
@@ -446,7 +578,8 @@ class LauncherTest(unittest.TestCase):
                         self.assertTrue((game_dir / "client" / ".client.lock").is_file())
                         self.assertEqual(
                             json.loads((game_dir / "client" / "client_config.json").read_text(encoding="utf-8")),
-                            {"server_url": f"http://env-server:{rf.SERVER_PORT}", "observations_path": "/observations"},
+                            {"server_url": f"http://env-server:{rf.SERVER_PORT}", "observations_path": "/observations",
+                             "http_read_timeout_seconds": 3900.0},
                         )
                         for directory in (game_dir / "client", game_dir / "observations"):
                             for path in (directory, *directory.rglob("*")):
@@ -460,11 +593,11 @@ class LauncherTest(unittest.TestCase):
 
 class ShutdownPermissionsTest(unittest.TestCase):
     @contextmanager
-    def controller_run(self, controller):
+    def controller_run(self, backend_name):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             run_dir = Path(directory) / "run"
-            stack.enter_context(patch.object(rf, "RUN_DIR", run_dir))
-            stack.enter_context(patch.object(controller, "parse_run_config", return_value=make_config(controller)))
+            stack.enter_context(patch.object(controller, "parse_run_config", return_value=make_config(backend_name, paths=rf.RunPaths(Path(directory)))))
+            stack.enter_context(patch.object(rb.RunBackend, "reserve", return_value=nullcontext()))
             stack.enter_context(patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}, clear=True))
             for method in ("verify_container_names_available", "verify_network_names_available", "setup_runner_logging", "log_info", "LOGGER"):
                 stack.enter_context(patch.object(rf, method))
@@ -472,11 +605,11 @@ class ShutdownPermissionsTest(unittest.TestCase):
             stack.enter_context(patch.object(rf, "image_exists", return_value=False))
             stack.enter_context(patch.object(rf, "remove_run_images"))
             stack.enter_context(patch("sys.stderr", new_callable=io.StringIO))
-            if controller is accounts_controller:
-                stack.enter_context(patch.object(controller, "verify_codex_accounts"))
+            if backend_name == rb.CODEX_CHATGPT:
+                stack.enter_context(patch.object(rb, "verify_codex_accounts"))
             else:
-                stack.enter_context(patch.object(controller, "verify_codex_api_key"))
-                stack.enter_context(patch.object(controller, "confirm_api_key_run"))
+                stack.enter_context(patch.object(rb, "verify_codex_api_key"))
+                stack.enter_context(patch.object(rb, "confirm_api_key_run"))
             # Do not let a missed mock start Docker or change the real run directory.
             stack.enter_context(patch.object(rf.subprocess, "run", side_effect=AssertionError("Unexpected subprocess")))
             stack.enter_context(patch.object(rf.subprocess, "Popen", side_effect=AssertionError("Unexpected subprocess")))
@@ -498,8 +631,8 @@ class ShutdownPermissionsTest(unittest.TestCase):
         self.assertEqual((run_dir / "alias" / "observations" / "final.txt").read_text(), "observation")
 
     def test_both_controllers_restore_permissions_after_actual_scheduler_cleanup(self) -> None:
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), self.controller_run(controller) as (run_dir, stack):
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name), self.controller_run(backend_name) as (run_dir, stack):
                 stopped = []
 
                 def launch(*args, **kwargs):
@@ -521,14 +654,14 @@ class ShutdownPermissionsTest(unittest.TestCase):
                 stack.enter_context(patch.object(rf, "stop_container", side_effect=stop))
                 stack.enter_context(patch.object(controller, "start_agent", side_effect=launch))
                 stack.enter_context(patch.object(rf.time, "sleep"))
-                self.assertEqual(controller.main([]), 0)
+                self.assertEqual(controller.main(["--run-root", str(run_dir.parent)]), 0)
                 self.assertEqual(stopped, ["agent for game counter", "server for game counter", "proxy"])
                 self.assert_writable(run_dir)
 
     def test_both_controllers_restore_permissions_on_failure_and_handled_interruption(self) -> None:
-        for controller in CONTROLLERS:
+        for backend_name in BACKENDS:
             for outcome in (17, 130, RuntimeError("Launch failed")):
-                with self.subTest(controller=controller.__name__, outcome=outcome), self.controller_run(controller) as (run_dir, stack):
+                with self.subTest(backend=backend_name, outcome=outcome), self.controller_run(backend_name) as (run_dir, stack):
                     def schedule(*args, **kwargs):
                         self.create_readonly_output(run_dir)
                         if isinstance(outcome, Exception):
@@ -536,39 +669,39 @@ class ShutdownPermissionsTest(unittest.TestCase):
                         return outcome
 
                     stack.enter_context(patch.object(controller, "run_scheduler", side_effect=schedule))
-                    self.assertEqual(controller.main([]), 1 if isinstance(outcome, Exception) else outcome)
+                    self.assertEqual(controller.main(["--run-root", str(run_dir.parent)]), 1 if isinstance(outcome, Exception) else outcome)
                     self.assert_writable(run_dir)
 
     def test_keyboard_interrupt_also_restores_permissions(self) -> None:
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), self.controller_run(controller) as (run_dir, stack):
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name), self.controller_run(backend_name) as (run_dir, stack):
                 def schedule(*args, **kwargs):
                     self.create_readonly_output(run_dir)
                     raise KeyboardInterrupt
 
                 stack.enter_context(patch.object(controller, "run_scheduler", side_effect=schedule))
-                self.assertEqual(controller.main([]), 130)
+                self.assertEqual(controller.main(["--run-root", str(run_dir.parent)]), 130)
                 self.assert_writable(run_dir)
 
     def test_startup_failure_after_creating_run_also_restores_permissions(self) -> None:
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), self.controller_run(controller) as (run_dir, stack):
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name), self.controller_run(backend_name) as (run_dir, stack):
                 def build(*args, **kwargs):
                     self.create_readonly_output(run_dir)
                     raise RuntimeError("Build failed")
 
                 stack.enter_context(patch.object(rf, "build_dockers", side_effect=build))
                 scheduler = stack.enter_context(patch.object(controller, "run_scheduler"))
-                self.assertEqual(controller.main([]), 1)
+                self.assertEqual(controller.main(["--run-root", str(run_dir.parent)]), 1)
                 scheduler.assert_not_called()
                 self.assert_writable(run_dir)
 
     def test_refused_start_does_not_change_an_existing_run(self) -> None:
-        for controller in CONTROLLERS:
-            with self.subTest(controller=controller.__name__), self.controller_run(controller) as (run_dir, stack):
+        for backend_name in BACKENDS:
+            with self.subTest(backend=backend_name), self.controller_run(backend_name) as (run_dir, stack):
                 output = self.create_readonly_output(run_dir)
                 restore = stack.enter_context(patch.object(rf, "make_run_writable", wraps=rf.make_run_writable))
-                self.assertEqual(controller.main([]), 1)
+                self.assertEqual(controller.main(["--run-root", str(run_dir.parent)]), 1)
                 restore.assert_not_called()
                 self.assertEqual(stat.S_IMODE(run_dir.stat().st_mode), 0o555)
                 self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o444)
@@ -588,7 +721,21 @@ class DockerBuildTest(unittest.TestCase):
         )
         self.assertEqual(inspect.call_count, 3)
 
-    def run_build_script(self, *args, existing_image=""):
+    def test_build_wrapper_passes_agent_docker_build_args_as_literal_arguments(self) -> None:
+        value = "0.153.4 $HOME $(printf unexpected) `printf unexpected` spaces=preserved"
+        with (
+            patch.object(rf.subprocess, "Popen", return_value=Mock(wait=Mock(return_value=0))) as popen,
+            patch.object(rf.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="sha256:" + "1" * 64)),
+            patch.object(rf, "log_info"),
+        ):
+            rf.build_dockers("example", "agent_v1_08_wstop3", IMAGES,
+                             agent_docker_build_args={"CODEX_VERSION": value})
+        self.assertEqual(popen.call_args.args[0], [
+            "bash", str(rf.BUILD_DOCKERS_SCRIPT), "example", "agent_v1_08_wstop3",
+            IMAGES.agent, IMAGES.server, IMAGES.proxy, "--agent-build-arg", f"CODEX_VERSION={value}",
+        ])
+
+    def run_build_script(self, *args, existing_image="", script_path=None):
         # Stub Docker inside Bash: exercise the actual script without building images.
         script = r'''
 docker() {
@@ -605,10 +752,67 @@ export -f docker
 bash "$@"
 '''
         return subprocess.run(
-            ["bash", "-c", script, "build-test", str(rf.BUILD_DOCKERS_SCRIPT), *args],
+            ["bash", "-c", script, "build-test", str(script_path or rf.BUILD_DOCKERS_SCRIPT), *args],
             cwd=ROOT, capture_output=True, text=True, timeout=10,
             env=dict(os.environ, EXISTING_IMAGE=existing_image),
         )
+
+    def test_build_script_passes_overrides_only_to_agent_with_either_tag_mode(self) -> None:
+        value = "0.153.4 $HOME $(printf unexpected) `printf unexpected` spaces=preserved\nnext line"
+        for agent in ("agent_v1", "agent_v1_01_wstop", "agent_v1_08_wstop3"):
+            for tags in ([], [IMAGES.agent, IMAGES.server, IMAGES.proxy]):
+                with self.subTest(agent=agent, tags=tags):
+                    result = self.run_build_script("example", agent, *tags,
+                                                  "--agent-build-arg", f"CODEX_VERSION={value}")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    commands = [command.split("\0") for command in result.stdout.split("\0\0") if command]
+                    self.assertEqual(len(commands), 3)
+                    self.assertIn(f"CODEX_VERSION={value}", commands[0])
+                    self.assertNotIn(f"CODEX_VERSION={value}", commands[1] + commands[2])
+                    self.assertIn(f"USER_ID={os.getuid()}", commands[0])
+                    self.assertIn(f"GROUP_ID={os.getgid()}", commands[0])
+
+    def test_build_script_accepts_multiple_generic_arguments_including_empty_values(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "src"
+            agent = source / "agents/custom_agent"
+            agent.mkdir(parents=True)
+            (agent / "prepare_run.py").touch()
+            (agent / "Dockerfile").write_text("FROM scratch\nARG TOOL_VERSION\n  arg BUILD_LABEL\nARG EMPTY\n")
+            environment = source / "server/environments/example"
+            environment.mkdir(parents=True)
+            (environment / "environment_manager.py").touch()
+            script_path = source / "build_dockers.sh"
+            script_path.write_text(rf.BUILD_DOCKERS_SCRIPT.read_text())
+            result = self.run_build_script(
+                "example", "custom_agent", "--agent-build-arg", "TOOL_VERSION=2",
+                "--agent-build-arg", "BUILD_LABEL=hello world", "--agent-build-arg", "EMPTY=",
+                script_path=script_path,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        commands = [command.split("\0") for command in result.stdout.split("\0\0") if command]
+        self.assertEqual(len(commands), 3)
+        for argument in ("TOOL_VERSION=2", "BUILD_LABEL=hello world", "EMPTY="):
+            self.assertIn(argument, commands[0])
+            self.assertNotIn(argument, commands[1] + commands[2])
+
+    def test_build_script_rejects_invalid_reserved_duplicate_and_undeclared_arguments(self) -> None:
+        cases = [
+            ("--agent-build-arg",), ("--agent-build-arg", "CODEX_VERSION"),
+            ("--wrong-flag", "CODEX_VERSION=0.153.4"),
+            ("--agent-build-arg", "CODEX_VERSION=0.153.4", "--agent-build-arg", "CODEX_VERSION=0.154.0"),
+        ]
+        cases.extend(("--agent-build-arg", f"{name}=value") for name in
+                     ("", "BAD-NAME", "CODEX_VERSION\n", "USER_ID", "GROUP_ID", "CODEX_VERISON", "codex_version"))
+        for args in cases:
+            with self.subTest(args=args):
+                result = self.run_build_script("example", "agent_v1_08_wstop3", *args)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, "")
+        result = self.run_build_script("example", "test_arc3_agent_v1_02_wstop_wreset",
+                                       "--agent-build-arg", "CODEX_VERSION=0.153.4")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("does not declare ARG CODEX_VERSION", result.stderr)
 
     def test_build_script_selects_environment_dependencies_only_for_server(self) -> None:
         for environment in ("arc3", "agimaze_single", "example"):
@@ -651,6 +855,9 @@ bash "$@"
             self.assertIn('"$CODEX_ACCOUNTS_IMAGE"', content)
             self.assertIn("CODEX_ACCOUNTS_IMAGE=$(", content)
             self.assertIn('build_docker.sh" --if-missing', content)
+            if script == "check_account.sh":
+                self.assertIn('check_account.py"', content)
+                content += (ROOT / "codex_accounts" / "check_account.py").read_text(encoding="utf-8")
             self.assertIn("--pull=never", content)
             self.assertNotIn("codex-agent-unified-agent", content)
 

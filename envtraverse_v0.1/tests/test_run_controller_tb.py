@@ -13,6 +13,8 @@ import tempfile
 import time
 import unittest
 
+import yaml
+
 
 SCRIPT = Path(__file__).resolve().parents[1] / "run_controller_tb.py"
 FAKE_PROCESSES = r'''
@@ -31,6 +33,9 @@ def wait_for(name):
     while not (ROOT / name).exists():
         time.sleep(.01)
 
+def run_root():
+    return Path(sys.argv[sys.argv.index('--run-root') + 1]) if '--run-root' in sys.argv else ROOT
+
 def setup():
     (ROOT / 'setup.pid').write_text(str(os.getpid()))
     if OPTIONS.get('block_setup'):
@@ -41,13 +46,13 @@ def setup():
         signal.signal(signal.SIGTERM, stop)
         child = subprocess.Popen([sys.executable, '-u', __file__, 'setup_child'])
         wait_for('setup_child_started')
-        event('setup_started', cwd=os.getcwd())
+        event('setup_started', args=sys.argv[2:], cwd=os.getcwd())
         while not stopped:
             time.sleep(.01)
         child.wait(timeout=5)
         event('setup_stopped')
         return 0
-    event('setup_started', cwd=os.getcwd())
+    event('setup_started', args=sys.argv[2:], cwd=os.getcwd())
     print('setup output', flush=True)
     return OPTIONS.get('setup_exit', 0)
 
@@ -81,8 +86,8 @@ def runtime():
         event('runtime_stop_requested', signum=signum)
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
-    (ROOT / 'run_tb').mkdir()
-    event('runtime_started', cwd=os.getcwd())
+    (run_root() / 'run_tb').mkdir(parents=True)
+    event('runtime_started', args=sys.argv[2:], cwd=os.getcwd())
     if 'runtime_start_exit' in OPTIONS:
         return OPTIONS['runtime_start_exit']
     while OPTIONS.get('block_ready') and not (ROOT / 'release_ready').exists():
@@ -126,7 +131,7 @@ def controller():
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
     assert (ROOT / 'runtime_ready').exists()
-    (ROOT / 'run').mkdir()
+    (run_root() / 'run').mkdir()
     event('controller_started', args=sys.argv[1:], cwd=os.getcwd())
     print('controller output', flush=True)
     if OPTIONS.get('block_controller'):
@@ -151,11 +156,16 @@ class TerminalBenchControllerTests(unittest.TestCase):
         self.host = self.root / "src/server/environments/terminal_bench/host_runtime"
         self.host.mkdir(parents=True)
         shutil.copyfile(SCRIPT, self.root / SCRIPT.name)
+        (self.root / "src/controller").mkdir()
+        # Keep the shared controller package intact as helpers gain dependencies.
+        for source in (SCRIPT.parent / "src/controller").glob("*.py"):
+            shutil.copyfile(source, self.root / "src/controller" / source.name)
+        shutil.copyfile(SCRIPT.parent / "src/agent_api.py", self.root / "src/agent_api.py")
         helper = self.root / "fake_processes.py"
         helper.write_text(FAKE_PROCESSES)
         for script, mode in (("setup.sh", "setup"), ("run.sh", "runtime")):
             (self.host / script).write_text(
-                "#!/usr/bin/env bash\nexec " + shlex.join([sys.executable, "-u", str(helper), mode]) + "\n")
+                "#!/usr/bin/env bash\nexec " + shlex.join([sys.executable, "-u", str(helper), mode]) + ' "$@"\n')
         (self.root / "run_controller.py").write_text("from fake_processes import controller\nraise SystemExit(controller())\n")
         (self.root / "run_config.yaml").write_text("environment: terminal_bench\n")
         self.output_path = self.root / "output.log"
@@ -180,7 +190,11 @@ class TerminalBenchControllerTests(unittest.TestCase):
                         except ProcessLookupError:
                             pass
 
-    def start(self, *, options=None, arguments=(), startup_timeout=None):
+    def start(self, *, options=None, arguments=(), startup_timeout=None, use_cwd_root=False):
+        # Lifecycle scenarios use the fake checkout explicitly; dedicated path
+        # tests exercise the default invocation directory without --run-root.
+        if not use_cwd_root and "--run-root" not in arguments:
+            arguments = ("--run-root", str(self.root), *arguments)
         (self.root / "scenario.json").write_text(json.dumps(options or {}))
         if startup_timeout is None:
             command = [sys.executable, str(self.root / SCRIPT.name)]
@@ -237,7 +251,9 @@ class TerminalBenchControllerTests(unittest.TestCase):
         self.assert_order("setup_started", "runtime_ready", "controller_started", "controller_completed",
                           "runtime_stop_requested", "worker_completed", "runtime_completed")
         controller = next(event for event in self.events() if event["event"] == "controller_started")
-        self.assertEqual(controller["args"], ["--run-config", str(config)])
+        self.assertEqual(controller["args"], ["--run-root", str(self.root), "--run-config", str(config)])
+        setup = next(event for event in self.events() if event["event"] == "setup_started")
+        self.assertEqual(setup["args"], [])
         self.assertTrue(all(event["cwd"] == str(self.root) for event in self.events() if "cwd" in event))
         self.assertFalse((self.root / "worker_interrupted").exists())
         self.assertIn("[runtime] runtime output 149:", self.output())
@@ -248,6 +264,79 @@ class TerminalBenchControllerTests(unittest.TestCase):
         self.finish(process)
         self.assertNotIn("No active sessions", self.output())
         self.assertTrue((self.root / "runtime_completed").exists())
+
+    def test_default_run_root_is_invocation_cwd_and_is_forwarded_to_source_cwd_children(self):
+        config = self.outside / "run_config.yaml"
+        config.write_text("environment: terminal_bench\n")
+        process = self.start(use_cwd_root=True)
+        self.finish(process)
+        self.assertTrue((self.outside / "run").is_dir())
+        self.assertTrue((self.outside / "run_tb").is_dir())
+        self.assertFalse((self.root / "run").exists())
+        self.assertFalse((self.root / "run_tb").exists())
+        runtime = next(event for event in self.events() if event["event"] == "runtime_started")
+        controller = next(event for event in self.events() if event["event"] == "controller_started")
+        self.assertEqual(runtime["cwd"], str(self.root))
+        self.assertEqual(controller["cwd"], str(self.root))
+        self.assertEqual(runtime["args"], ["--run-root", str(self.outside)])
+        self.assertEqual(controller["args"], ["--run-root", str(self.outside), "--run-config", str(config)])
+
+    def test_external_relative_run_root_uses_its_default_config_and_source_scripts(self):
+        experiment = self.outside / "experiment with spaces"
+        experiment.mkdir()
+        config = experiment / "run_config.yaml"
+        config.write_text("environment: terminal_bench\ngames: [terminal-bench-4.0-example]\n")
+        # Existing outputs in the checkout must not block an external experiment.
+        for name in ("run", "run_tb"):
+            (self.root / name).mkdir()
+            (self.root / name / "keep.txt").write_text("existing run")
+        process = self.start(arguments=["--run-root", experiment.name, "--benchmarks", "4.0"])
+        self.finish(process)
+        self.assertTrue((experiment / "run").is_dir())
+        self.assertTrue((experiment / "run_tb").is_dir())
+        for name in ("run", "run_tb"):
+            self.assertEqual((self.root / name / "keep.txt").read_text(), "existing run")
+        setup, runtime, controller = (next(event for event in self.events() if event["event"] == name)
+                                      for name in ("setup_started", "runtime_started", "controller_started"))
+        self.assertEqual(setup["args"], ["--benchmarks", "4.0"])
+        self.assertEqual(runtime["args"], ["--run-root", str(experiment)])
+        self.assertEqual(controller["args"], ["--run-root", str(experiment), "--run-config", str(config)])
+        self.assertTrue(all(event["cwd"] == str(self.root) for event in (setup, runtime, controller)))
+
+    def test_external_run_root_keeps_explicit_relative_config_relative_to_caller(self):
+        experiment = self.outside / "experiment"
+        experiment.mkdir()
+        (experiment / "run_config.yaml").write_text("environment: wrong\n")
+        config = self.outside / "explicit.yaml"
+        config.write_text("environment: terminal_bench\n")
+        process = self.start(arguments=["--run-root", experiment.name, "--run-config", config.name])
+        self.finish(process)
+        controller = next(event for event in self.events() if event["event"] == "controller_started")
+        self.assertEqual(controller["args"], ["--run-root", str(experiment), "--run-config", str(config)])
+
+    def test_external_account_directory_is_forwarded_to_controller_only(self):
+        accounts = self.outside / "original accounts"
+        accounts.mkdir()
+        process = self.start(arguments=["--accounts-dir", accounts.name])
+        self.finish(process)
+        controller = next(event for event in self.events() if event["event"] == "controller_started")
+        self.assertEqual(controller["args"][-2:], ["--accounts-dir", str(accounts)])
+        runtime = next(event for event in self.events() if event["event"] == "runtime_started")
+        self.assertNotIn("--accounts-dir", runtime["args"])
+
+    def test_external_run_root_rejects_existing_outputs_before_setup(self):
+        experiment = self.outside / "experiment"
+        experiment.mkdir()
+        (experiment / "run_config.yaml").write_text("environment: terminal_bench\n")
+        for name in ("run", "run_tb"):
+            with self.subTest(name=name):
+                path = experiment / name
+                path.mkdir()
+                process = self.start(arguments=["--run-root", str(experiment)])
+                self.finish(process, 1)
+                self.assertIn(str(path), self.output())
+                self.assertEqual(self.events(), [])
+                path.rmdir()
 
     def test_controller_failure_is_preserved_and_runtime_is_drained(self):
         process = self.start(options={"controller_exit": 7, "no_summary": True})
@@ -349,10 +438,92 @@ class TerminalBenchControllerTests(unittest.TestCase):
         self.assertIn("must select environment: terminal_bench", self.output())
         self.assertEqual(self.events(), [])
 
+    def test_science_selection_forwards_setup_and_full_run_config(self):
+        source = SCRIPT.parent / "run_config_examples/run_config_terminal_bench_science_0.1.yaml"
+        config = self.outside / "science config.yaml"
+        shutil.copyfile(source, config)
+        games = yaml.safe_load(config.read_text())["games"]
+        self.assertEqual(len(games), 70)
+        self.assertEqual(len(set(games)), 70)
+        process = self.start(arguments=["--benchmarks", "science-0.1", "--run-config", config.name])
+        self.finish(process)
+        setup = next(event for event in self.events() if event["event"] == "setup_started")
+        self.assertEqual(setup["args"], ["--benchmarks", "science-0.1"])
+        controller = next(event for event in self.events() if event["event"] == "controller_started")
+        self.assertEqual(controller["args"], ["--run-root", str(self.root), "--run-config", str(config)])
+        self.assertEqual(config.read_text(), source.read_text())
+
+    def test_combined_selection_accepts_mixed_games(self):
+        (self.root / "run_config.yaml").write_text(json.dumps({
+            "environment": "terminal_bench", "games": [
+                "terminal-bench-3.0-task", "terminal-bench-4.0-task",
+                "terminal-bench-science-0.1-domain/field/task", "smoke-test-smoke-test"]}))
+        selection = "3.0,4.0,science-0.1"
+        process = self.start(arguments=["--benchmarks", selection])
+        self.finish(process)
+        setup = next(event for event in self.events() if event["event"] == "setup_started")
+        self.assertEqual(setup["args"], ["--benchmarks", selection])
+
+    def test_all_selection_accepts_every_benchmark(self):
+        (self.root / "run_config.yaml").write_text(json.dumps({
+            "environment": "terminal_bench", "games": [
+                "terminal-bench-2.1-task", "terminal-bench-3.0-task", "terminal-bench-4.0-task",
+                "terminal-bench-science-0.1-domain/field/task", "smoke-test-smoke-test"]}))
+        process = self.start(arguments=["--benchmarks", "all"])
+        self.finish(process)
+        setup = next(event for event in self.events() if event["event"] == "setup_started")
+        self.assertEqual(setup["args"], ["--benchmarks", "all"])
+
+    def test_smoke_only_config_is_allowed_with_science_selection(self):
+        (self.root / "run_config.yaml").write_text(
+            "environment: terminal_bench\ngames: [smoke-test-smoke-test]\n")
+        self.finish(self.start(arguments=["--benchmarks", "science-0.1"]))
+
+    def test_omitted_selection_preserves_use_of_preinstalled_datasets(self):
+        (self.root / "run_config.yaml").write_text(
+            "environment: terminal_bench\ngames: [terminal-bench-science-0.1-domain/field/task]\n")
+        self.finish(self.start())
+        setup = next(event for event in self.events() if event["event"] == "setup_started")
+        self.assertEqual(setup["args"], [])
+
+    def test_games_outside_explicit_selection_fail_before_setup(self):
+        for game in ["terminal-bench-2.1-task", "terminal-bench-science-0.10-domain/field/task", "unknown"]:
+            with self.subTest(game=game):
+                (self.root / "run_config.yaml").write_text(json.dumps({
+                    "environment": "terminal_bench", "games": [
+                        "terminal-bench-science-0.1-domain/field/task", game]}))
+                process = self.start(arguments=["--benchmarks", "science-0.1"])
+                self.finish(process, 1)
+                self.assertIn("outside --benchmarks science-0.1", self.output())
+                self.assertIn(game, self.output())
+                self.assertEqual(self.events(), [])
+
+    def test_invalid_selections_fail_before_setup(self):
+        for selection in ["", "5.0", "science", "all,3.0", "3.0,3.0", "2.1,,3.0",
+                          ",2.1", "science-0.1,", " science-0.1"]:
+            with self.subTest(selection=selection):
+                process = self.start(arguments=["--benchmarks", selection])
+                self.finish(process, 2)
+                self.assertIn("--benchmarks", self.output())
+                self.assertEqual(self.events(), [])
+        self.finish(self.start(arguments=["--benchmarks"]), 2)
+        self.assertEqual(self.events(), [])
+
+    def test_explicit_selection_requires_a_valid_games_list(self):
+        for games in [None, [], "terminal-bench-2.1-task", [42], [" "]]:
+            with self.subTest(games=games):
+                (self.root / "run_config.yaml").write_text(json.dumps({
+                    "environment": "terminal_bench", "games": games}))
+                self.finish(self.start(arguments=["--benchmarks", "2.1"]), 1)
+                self.assertIn("non-empty list of non-empty strings", self.output())
+                self.assertEqual(self.events(), [])
+
     def test_help_does_not_start_setup(self):
         process = self.start(arguments=["--help"])
         self.finish(process)
         self.assertIn("--run-config", self.output())
+        self.assertIn("--benchmarks", self.output())
+        self.assertIn("science-0.1", self.output())
         self.assertEqual(self.events(), [])
 
 
