@@ -32,7 +32,7 @@ Extract token usage:
 python3 extract_raw_cost_tokens.py /path/to/run
 ~~~
 
-This uses the server logs to identify sessions and reads their agent logs. It
+This uses the server logs to identify sessions and reads their harness usage. It
 writes `raw_cost_tokens.json` with `environment_id`, `run_folder`,
 `input_tokens`, `cached_input_tokens`, and `output_tokens`.
 It does not require `raw_actions.json`.
@@ -40,7 +40,13 @@ It does not require `raw_actions.json`.
 Counts use the latest reported `turn.completed.usage` for each Codex thread,
 summed across threads. Resumed threads are not counted repeatedly. Incomplete
 turns have no usage record; threads with no reported usage count as zero with a
-warning. Missing agent logs are errors.
+warning. Missing Codex agent logs are errors. OpenCode uses its collected
+`opencode_usage.json` when present, with an explicitly incomplete stdout fallback.
+
+FreeHand reads `<alias>/run/freehand_sessions/` on every invocation, including
+during active runs. Totals cover persisted responses without double-counting
+resumes; in-flight requests and incomplete trailing records are excluded. Keep
+these directories when archiving; no intermediate usage snapshot is used.
 
 Both extractors replace their generated JSON on a successful rerun. They use
 the Python standard library and work across environments.
