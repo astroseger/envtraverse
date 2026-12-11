@@ -88,6 +88,23 @@ else:
         (root / "tasks").mkdir(parents=True)
         return str(root)
 
+    def test_test_runner_uses_its_own_package_when_caller_has_tests_package(self):
+        suite = self.host / "tests"
+        suite.mkdir()
+        (suite / "__init__.py").write_text("")
+        (suite / "helper.py").write_text("VALUE = 'runtime suite'\n")
+        (suite / "test_namespace.py").write_text(
+            "import unittest\nfrom tests.helper import VALUE\n"
+            "class NamespaceTest(unittest.TestCase):\n"
+            "    def test_package(self):\n"
+            "        self.assertEqual(VALUE, 'runtime suite')\n")
+        competing = self.caller / "tests"
+        competing.mkdir()
+        (competing / "__init__.py").write_text("raise RuntimeError('caller tests package was imported')\n")
+        result = self.run_script("test.sh", "-v", extra_env={"PYTHON": sys.executable})
+        self.assertIn("test_package", result.stderr)
+        self.assertIn("Ran 1 test", result.stderr)
+
     def test_setup_defaults_download_only_21(self):
         self.run_script("setup.sh")
         calls = self.calls("terminal_bench.datasets")

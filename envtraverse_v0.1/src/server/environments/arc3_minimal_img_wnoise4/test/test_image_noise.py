@@ -21,7 +21,7 @@ from environments.arc3_minimal_img_wnoise4 import environment_manager as environ
 from environments.arc3_minimal_img_wnoise4 import ffd
 
 PROJECT = Path(__file__).resolve().parents[5]
-CONFIG = yaml.safe_load((PROJECT / "run_config_arc3_minimal_img_wnoise4.yaml").read_text())
+CONFIG = yaml.safe_load((PROJECT / "run_config_examples" / "run_config_arc3_minimal_img_wnoise4.yaml").read_text())
 RAW = CONFIG["environment_parameters"]
 EXAMPLE_SETTINGS = images.ImageNoiseParameters.from_dict(RAW["image_noise"])
 # Keep the original FFD/homography regression cases at their original canvas size.

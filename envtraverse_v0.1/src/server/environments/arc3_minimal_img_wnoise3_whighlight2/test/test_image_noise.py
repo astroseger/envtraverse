@@ -20,7 +20,7 @@ from environments.arc3_minimal_img_wnoise3_whighlight2 import environment_manage
 from environments.arc3_minimal_img_wnoise3_whighlight2 import ffd
 
 PROJECT = Path(__file__).resolve().parents[5]
-CONFIG = yaml.safe_load((PROJECT / "run_config_arc3_minimal_img_wnoise3_whighlight2.yaml").read_text())
+CONFIG = yaml.safe_load((PROJECT / "run_config_examples" / "run_config_arc3_minimal_img_wnoise3_whighlight2.yaml").read_text())
 RAW = CONFIG["environment_parameters"]
 SETTINGS = images.ImageNoiseParameters.from_dict(RAW["image_noise"])
 CLEAN = replace(SETTINGS, color_noise=replace(SETTINGS.color_noise, enabled=False))
@@ -53,7 +53,7 @@ def geometry(settings=CLEAN, **changes):
 
 class ConfigurationTests(unittest.TestCase):
     def test_example_preserves_v3_parameters_and_adds_mouse_size(self):
-        previous = yaml.safe_load((PROJECT / "run_config_arc3_minimal_img_wnoise3.yaml").read_text())
+        previous = yaml.safe_load((PROJECT / "run_config_examples" / "run_config_arc3_minimal_img_wnoise3.yaml").read_text())
         expected = deepcopy(previous)
         expected["environment"] = "arc3_minimal_img_wnoise3_whighlight2"
         expected["environment_parameters"]["mouse_size"] = 48

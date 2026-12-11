@@ -44,6 +44,9 @@ class AgentParameterMigrationTest(unittest.TestCase):
         oc_account = self.directory / "opencode_chatgpt_accounts/test_account"
         oc_account.mkdir(parents=True)
         (oc_account / "opencode.db").touch()
+        fh_account = self.directory / "freehand_chatgpt_accounts/test_account"
+        fh_account.mkdir(parents=True)
+        (fh_account / "auth.json").write_text("{}")
 
     def normalize(self, settings):
         backend = controller.select_backend(settings)
@@ -56,7 +59,8 @@ class AgentParameterMigrationTest(unittest.TestCase):
     def base_config(self, backend=rb.CODEX_CHATGPT):
         settings = {
             "backend": backend,
-            "agent": "opencode_agent_v1_08_wstop3" if backend == rb.OPENCODE_CHATGPT else "agent_v1_08_wstop3",
+            "agent": {rb.OPENCODE_CHATGPT: "opencode_agent_v1_08_wstop3",
+                      rb.FREEHAND_CHATGPT: "freehand_agent_v1_08_wstop3"}.get(backend, "agent_v1_08_wstop3"),
             "environment": "example",
             "games": ["counter"],
             "agent_parameters": {"model": "gpt-5.6-sol", "reasoning_effort": "max"},

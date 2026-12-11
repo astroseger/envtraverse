@@ -173,11 +173,15 @@ class RunConfigurationTest(unittest.TestCase):
         account = self.directory / "opencode_chatgpt_accounts" / "codex01"
         account.mkdir(parents=True)
         (account / "opencode.db").touch()
+        freehand_account = self.directory / "freehand_chatgpt_accounts" / "codex01"
+        freehand_account.mkdir(parents=True)
+        (freehand_account / "auth.json").write_text("{}")
         for backend in sorted(rb.BACKENDS):
             with self.subTest(backend=backend):
                 self.write_config(
                     backend=backend,
-                    agent="opencode_agent_v1" if backend == rb.OPENCODE_CHATGPT else "agent_v1",
+                    agent={rb.OPENCODE_CHATGPT: "opencode_agent_v1",
+                           rb.FREEHAND_CHATGPT: "freehand_agent_v1_08_wstop3"}.get(backend, "agent_v1"),
                     agent_parameters={"model": "test-model", "reasoning_effort": "medium"},
                     server_inactivity_timeout_seconds=1800, server_terminal_grace_seconds=600,
                 )

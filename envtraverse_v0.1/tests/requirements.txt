@@ -1,0 +1,9 @@
+# Host dependencies for the default offline pytest suite.
+pytest>=9,<10
+PyYAML
+requests
+-r ../src/server/requirements.txt
+-r ../src/server/environments/arc3/requirements.txt
+-r ../src/server/environments/arc3_minimal_img_wnoise3/test/requirements.txt
+-r ../src/server/environments/arc3_minimal_img_wnoise3_whighlight2/test/requirements.txt
+-r ../src/server/environments/arc3_minimal_img_wnoise4/test/requirements.txt
