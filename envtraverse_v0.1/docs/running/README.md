@@ -11,7 +11,7 @@ directory, `envtraverse_v0.1/`.
 
 - Linux with Docker available to your user.
 - Python 3.11+ and PyYAML on the host.
-- A ChatGPT account for Codex or OpenCode, or an OpenAI API key for Codex.
+- A ChatGPT account for Codex, OpenCode, or FreeHand, or an OpenAI API key for Codex.
 - Any credentials required by the environment, such as `ARC_API_KEY`.
 - For Terminal-Bench: Python 3.12+, Git, and Docker Compose v2.
 
@@ -33,6 +33,7 @@ that matches the credentials you want to use:
 | --- | --- | --- | --- |
 | `codex_chatgpt_accounts` | ChatGPT accounts in `codex_accounts/` | Codex | One per account |
 | `opencode_chatgpt_accounts` | ChatGPT accounts in `opencode_chatgpt_accounts/` | OpenCode | One per account |
+| `freehand_chatgpt_accounts` | ChatGPT accounts in `freehand_chatgpt_accounts/` | FreeHand | One per account |
 | `codex_openai_api_key` | `OPENAI_API_KEY` in your shell | Codex | All configured games, or a `max_parallel_games` limit |
 
 Account directories are under your [experiment directory](#choose-a-run-root)
@@ -40,7 +41,7 @@ unless you select another location with `--accounts-dir`. Omitting `backend`
 selects `codex_chatgpt_accounts`.
 
 Follow the Codex example below, the [OpenCode instructions](#run-with-opencode-chatgpt),
-or the [API-key instructions](#run-with-an-api-key).
+the [FreeHand instructions](#run-with-freehand-chatgpt), or the [API-key instructions](#run-with-an-api-key).
 
 Each setup example describes a separate experiment. After copying a new example,
 apply your account and model settings to the new file; it does not inherit edits
@@ -126,6 +127,34 @@ between games while preserving credentials. See the
 commands and [OpenCode agent settings](../../src/agents/opencode_agent_v1_08_wstop3/README.md#configuration)
 for available options.
 
+## Run with FreeHand ChatGPT
+
+Prepare a FreeHand account and follow the browser login instructions:
+
+```bash
+./freehand_chatgpt_accounts/prepare_account.sh freehand_chatgpt_accounts/account01
+cp run_config_examples/run_config_freehand.yaml run_config.yaml
+```
+
+Edit `accounts`, `games`, and `agent_parameters` in your copy. Use a plain
+OpenAI model ID and keep these selections:
+
+```yaml
+backend: freehand_chatgpt_accounts
+agent: freehand_agent_v1_08_wstop3
+```
+
+Then run:
+
+```bash
+python3 run_controller.py
+```
+
+The controller uses and refreshes credentials in the original account directory.
+See the [FreeHand account guide](../../freehand_chatgpt_accounts/README.md) for login
+and remote access, and the [agent guide](../../src/agents/freehand_agent_v1_08_wstop3/README.md)
+for settings, logging, recovery, and token extraction.
+
 ## Run with an API key
 
 API-key runs may be **substantially** more expensive than runs backed by
@@ -163,7 +192,7 @@ terminal, which `run_controller_tb.py` does not provide to its child controller.
 ## Agent parameters
 
 Put model, reasoning effort, client and supervisor timeouts, recovery settings,
-and native Codex or OpenCode options inside `agent_parameters`. Both `model` and
+and native harness options inside `agent_parameters`. Both `model` and
 `reasoning_effort` are required by the supplied agents; optional settings retain
 their defaults when omitted.
 
@@ -222,6 +251,7 @@ where you start the controller. Use `--run-root` to choose another location.
 | `run_config.yaml` | Default configuration when `--run-config` is omitted |
 | `codex_accounts/<account>/` | Codex ChatGPT account data |
 | `opencode_chatgpt_accounts/<account>/` | OpenCode ChatGPT account data |
+| `freehand_chatgpt_accounts/<account>/` | FreeHand ChatGPT account data |
 | `run/` | Workspaces, observations, logs, and `docker_images.json` |
 | `run_tb/` | Terminal-Bench runtime socket, logs, and private results |
 
@@ -237,7 +267,8 @@ python3 run_controller.py \
 ```
 
 The copied configuration must list the accounts you prepared. For an OpenCode
-configuration, use `--accounts-dir "$PWD/opencode_chatgpt_accounts"` instead.
+configuration, use `--accounts-dir "$PWD/opencode_chatgpt_accounts"` instead;
+for FreeHand use `--accounts-dir "$PWD/freehand_chatgpt_accounts"`.
 `--accounts-dir` uses credentials in their existing location; you do not need to
 copy account folders.
 
@@ -284,6 +315,7 @@ supports your backend. These are the main choices:
 | Codex stop after repeated inactivity | `agent_v1_08_wstop3` | `codex_chatgpt_accounts`, `codex_openai_api_key` | All bundled environments |
 | [OpenCode baseline](../../src/agents/opencode_agent_v1/README.md) | `opencode_agent_v1` | `opencode_chatgpt_accounts` | All bundled environments |
 | OpenCode stop after repeated inactivity | `opencode_agent_v1_08_wstop3` | `opencode_chatgpt_accounts` | All bundled environments |
+| [FreeHand stop after repeated inactivity](../../src/agents/freehand_agent_v1_08_wstop3/README.md) | `freehand_agent_v1_08_wstop3` | `freehand_chatgpt_accounts` | All bundled environments |
 | Codex Controlled_RESET | `test_arc3_agent_v1_02_wstop_wreset` | `codex_chatgpt_accounts`, `codex_openai_api_key` | ARC-AGI-3 adapters that emit `metadata.txt` |
 
 For a Codex backend, set `agent: agent_v1_01_wstop` to run Stop-and-report with
@@ -458,8 +490,8 @@ remaining tasks. For Codex, prepare another account directory:
 ./codex_accounts/prepare_account.sh codex_accounts/codex02
 ```
 
-Then set `accounts: [codex01, codex02]`. For OpenCode, use its account tools and
-list the corresponding names from `opencode_chatgpt_accounts/`. Each directory
+Then set `accounts: [codex01, codex02]`. For OpenCode or FreeHand, use the matching
+account tools and names from `opencode_chatgpt_accounts/` or `freehand_chatgpt_accounts/`. Each directory
 is authenticated separately; directories using the same subscription share its
 usage limits.
 
@@ -471,7 +503,7 @@ may also require saving the previous game's usage before account reuse; follow i
 [usage recovery instructions](../../opencode_chatgpt_accounts/README.md#cleaning-an-account).
 
 `max_parallel_games` is available only for the API-key backend. Including it in
-either ChatGPT backend's configuration is an error, even with the value `all`.
+any ChatGPT backend's configuration is an error, even with the value `all`.
 
 The optional `codex_account_fast_service_tier: true` in `agent_parameters` enables
 the fast service tier for Codex subscription runs. Its default is `false`; the
@@ -487,6 +519,8 @@ All paths below are relative to the selected run root:
 | --- | --- |
 | `run/runner.log` | Task mapping, scheduling, and container launch log |
 | `run/<alias>/run/` | Agent code, logs, and writable `agent_run/` workspace |
+| `run/<alias>/run/freehand_sessions/`, `freehand_trace/` | FreeHand's native per-game history and traces |
+| `run/raw_cost_tokens.json` | Token totals from the analysis extractor |
 | `run/<alias>/client/` | Client configuration and saved session state |
 | `run/<alias>/observations/` | Environment description, actions, and observation files |
 | `run/<alias>/server/` | Server logs and environment outputs |
@@ -518,6 +552,9 @@ The agents `agent_v1`, `agent_v1_01_wstop`, and `agent_v1_08_wstop3` accept
 `CODEX_VERSION`.
 Use an exact version for reproducible runs.
 
+`freehand_agent_v1_08_wstop3` accepts `FREEHAND_VERSION` (default: `0.1.5` from
+PyPI). Keep it aligned with the account tools.
+
 Names must match `ARG` declarations in the selected Dockerfile and values must be
 strings; quote numeric values in YAML. `USER_ID` and `GROUP_ID` are managed by the
 runner and cannot be overridden. Invalid settings fail before images are built.
@@ -548,7 +585,7 @@ For example, replace a top-level `model: ...` with `model: ...` inside
 settings are rejected even when their values match. You can move different
 settings separately while updating a Codex ChatGPT configuration.
 
-This compatibility applies only to Codex ChatGPT. OpenCode and API-key
-configurations require `agent_parameters` directly. Both ChatGPT backends use
+This compatibility applies only to Codex ChatGPT. OpenCode, FreeHand, and API-key
+configurations require `agent_parameters` directly. All ChatGPT backends use
 `accounts`; the old names `codex_accounts` and `opencode_accounts` are rejected
-for OpenCode and API-key configurations.
+for OpenCode, FreeHand, and API-key configurations.
