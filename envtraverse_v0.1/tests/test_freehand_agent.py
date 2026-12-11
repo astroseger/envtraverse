@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, call, patch
 
 from src.agents.freehand_agent_v1_08_wstop3.prepare_run import prepare_run
+from src.agents.freehand_agent_v1_08_wstop3.agent.process_scope import ProcessScope
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENT = ROOT / 'src/agents/freehand_agent_v1_08_wstop3'
@@ -132,7 +135,7 @@ class FreeHandLifecycleTest(unittest.TestCase):
                          [call(initial), call(continuation)] + [call(reminder)] * 5)
         self.git.assert_not_called()
 
-    def test_native_done_or_error_does_not_stop_nonterminal_environment(self):
+    def test_successful_native_turn_does_not_stop_nonterminal_environment(self):
         initial, continuation, reminder = self.expected_prompts()
         self.runner.send.return_value = None
         self.runner.last_result = {'status': 'done'}
@@ -220,6 +223,74 @@ class FreeHandLifecycleTest(unittest.TestCase):
         lines = runner_log.read_text().splitlines()
         self.assertTrue(lines[-1].endswith('agent_runner.py: stop condition met; stopping supervisor'))
         self.assertNotIn('terminating agent', '\n'.join(lines))
+
+
+@unittest.skipUnless(sys.platform == 'linux', 'Linux process scopes and subreaper supervision')
+class FreeHandNativeExitIntegrationTest(unittest.TestCase):
+    """Exercise CLI exit -> agent result -> real supervisor recovery offline."""
+
+    def scenario(self, name):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory(prefix='freehand-native-exit-')))
+        fixture = ROOT / 'tests/fixtures/freehand_agent_recovery.py'
+        # A timeout kills the supervisor itself; the host scope also adopts and
+        # reaps any separate-session agent/CLI descendants it leaves behind.
+        with ProcessScope():
+            result = subprocess.run(
+                [sys.executable, str(fixture), 'supervise', str(ROOT), str(directory), name],
+                cwd=directory, env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1'),
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, timeout=15,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn('recovery attempt limit reached', result.stdout)
+        self.assertTrue(result.stdout.splitlines()[-1].endswith(
+            'agent_runner.py: stop condition met; stopping supervisor'), result.stdout)
+        calls = [json.loads(line) for line in (directory / 'native-invocations.jsonl').read_text().splitlines()]
+        attempts = [json.loads(line) for line in (directory / 'agent-results.jsonl').read_text().splitlines()]
+        events = [json.loads(line) for line in (directory / 'freehand_events.jsonl').read_text().splitlines()]
+        exits = [event['return_code'] for event in events if event['type'] == 'freehand_process_exit']
+        self.assertEqual((directory / '.freehand_session_id').read_text().strip(), 'offline-session')
+        self.assertNotIn('--resume', calls[0]['argv'])
+        for invocation in calls[1:]:
+            args = invocation['argv']
+            self.assertEqual(args[args.index('--resume') + 1], 'offline-session')
+            self.assertEqual(invocation['persisted_id_before_turn'], 'offline-session')
+        return result.stdout, calls, attempts, exits
+
+    def test_first_native_failure_exits_agent_and_recovers_persisted_session(self):
+        output, calls, attempts, exits = self.scenario('initial-failure')
+        self.assertEqual(exits, [1, 0])
+        self.assertEqual([(attempt['recovery'], attempt['returncode']) for attempt in attempts],
+                         [(False, 1), (True, 0)])
+        self.assertEqual([invocation['agent_pid'] for invocation in calls],
+                         [attempt['pid'] for attempt in attempts])
+        self.assertIn('master stopped with exit code 1', output)
+        self.assertIn('recovery attempt 1/1', output)
+
+    def test_failed_continuation_stops_attempt_before_supervisor_recovers(self):
+        output, calls, attempts, exits = self.scenario('continuation-failure')
+        self.assertEqual(exits, [0, 1, 0])
+        self.assertEqual([(attempt['recovery'], attempt['returncode']) for attempt in attempts],
+                         [(False, 1), (True, 0)])
+        self.assertEqual([invocation['agent_pid'] for invocation in calls],
+                         [attempts[0]['pid'], attempts[0]['pid'], attempts[1]['pid']])
+        self.assertEqual(calls[1]['prompt'], calls[2]['prompt'])
+        self.assertIn('master stopped with exit code 1', output)
+
+    def test_zero_exit_with_error_status_continues_same_agent_environment_loop(self):
+        output, calls, attempts, exits = self.scenario('zero-error-status')
+        self.assertEqual(exits, [0, 0])
+        self.assertEqual([(attempt['recovery'], attempt['returncode']) for attempt in attempts], [(False, 0)])
+        self.assertEqual([invocation['agent_pid'] for invocation in calls], [attempts[0]['pid']] * 2)
+        self.assertNotIn('recovery attempt', output)
+
+    def test_terminal_environment_after_native_failure_prevents_restart(self):
+        output, calls, attempts, exits = self.scenario('terminal-failure')
+        self.assertEqual(exits, [1])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual([(attempt['recovery'], attempt['returncode']) for attempt in attempts], [(False, 1)])
+        self.assertIn('master stopped with exit code 1', output)
+        self.assertNotIn('recovery attempt', output)
 
 
 if __name__ == '__main__':

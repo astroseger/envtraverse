@@ -54,6 +54,7 @@ class FreeHandNativeIntegrationTest(unittest.TestCase):
         result = self.run_fixture('freehand_native_smoke.py')
         self.assertIn("PASS: real CLI new/resume JSON", result.stdout)
         self.assertIn("direct live usage during a native tool", result.stdout)
+        self.assertIn("nonzero native exit and exact-session recovery", result.stdout)
 
     def test_sudo_detached_jobs_are_killed_and_reaped_without_touching_baseline(self):
         result = self.run_fixture('freehand_privileged_cleanup.py')

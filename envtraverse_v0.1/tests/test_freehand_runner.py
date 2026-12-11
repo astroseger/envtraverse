@@ -97,25 +97,59 @@ class FreeHandRunnerTest(unittest.TestCase):
         self.assertEqual(self.runner.stderr_log_file.read_text(), 'Retrying connection\n')
         self.assertIn('"type":"retry"', self.runner.events_log_file.read_text())
 
-    def test_native_errors_and_nonzero_exit_return_with_valid_session(self):
+    def test_zero_exit_returns_with_valid_session_regardless_of_native_status(self):
         path = self.native_session()
-        for status, rc in [('error', 1), ('stopped_usage_limit', 1), ('context_full', 0), ('done', 0)]:
+        for status in ('done', 'replied', 'context_full', 'error', 'stopped_usage_limit'):
             with self.subTest(status=status):
                 self.runner.new_session()
                 result = {'type': 'result', 'status': status, 'session': str(path), 'usage': {'model_calls': 5}}
-                process = self.process(self.event(path) + json.dumps(result) + '\n', status=rc)
+                process = self.process(self.event(path) + json.dumps(result) + '\n')
                 with patch.object(runner_module.subprocess, 'Popen', return_value=process):
                     self.assertIsNone(self.runner.send('Start'))
                 self.assertEqual(self.runner.last_result, result)
-                self.assertEqual(self.runner.last_return_code, rc)
+                self.assertEqual(self.runner.last_return_code, 0)
                 self.assertIn('freehand_process_exit', self.runner.events_log_file.read_text())
 
-    def test_nonzero_resume_without_events_keeps_existing_valid_session(self):
+    def test_nonzero_exit_raises_and_preserves_session_result_and_exit_log(self):
+        path = self.native_session()
+        for status, rc in [('error', 1), ('stopped_usage_limit', 1), ('done', 2), (None, -signal.SIGKILL)]:
+            with self.subTest(status=status, returncode=rc):
+                self.runner.new_session()
+                result = {'type': 'result', 'status': status, 'session': str(path)} if status else None
+                output = self.event(path) + (json.dumps(result) + '\n' if result else '')
+                with (patch.object(runner_module.subprocess, 'Popen', return_value=self.process(output, status=rc)),
+                      self.assertRaises(subprocess.CalledProcessError) as raised):
+                    self.runner.send('Start')
+                self.assertEqual(raised.exception.returncode, rc)
+                self.assertEqual(raised.exception.cmd[0], 'freehand')
+                self.assertEqual(self.runner.current_session_id, path.name)
+                self.assertEqual(self.runner.last_result, result)
+                self.assertEqual(self.runner.last_return_code, rc)
+                self.callback.assert_called_with(path.name)
+                exit_record = json.loads(self.runner.events_log_file.read_text().splitlines()[-1])
+                self.assertEqual(exit_record, {'type': 'freehand_process_exit', 'return_code': rc,
+                                               'status': status, 'session_id': path.name})
+
+    def test_nonzero_resume_without_events_raises_but_preserves_existing_session(self):
         path = self.native_session()
         self.runner.resume_session(path.name)
-        with patch.object(runner_module.subprocess, 'Popen', return_value=self.process('', status=2)):
-            self.assertIsNone(self.runner.send('Continue'))
+        with (patch.object(runner_module.subprocess, 'Popen', return_value=self.process('', status=2)),
+              self.assertRaises(subprocess.CalledProcessError) as raised):
+            self.runner.send('Continue')
+        self.assertEqual(raised.exception.returncode, 2)
+        self.assertEqual(self.runner.current_session_id, path.name)
         self.assertEqual(self.runner.last_return_code, 2)
+
+    def test_nonzero_before_session_event_reports_exit_failure(self):
+        with (patch.object(runner_module.subprocess, 'Popen', return_value=self.process('', status=2)),
+              self.assertRaises(subprocess.CalledProcessError) as raised):
+            self.runner.send('Start')
+        self.assertEqual(raised.exception.returncode, 2)
+        self.assertIsNone(self.runner.current_session_id)
+        self.callback.assert_not_called()
+        exit_record = json.loads(self.runner.events_log_file.read_text().splitlines()[-1])
+        self.assertEqual(exit_record['return_code'], 2)
+        self.assertIsNone(exit_record['session_id'])
 
     def test_missing_or_prefix_session_never_starts_fresh(self):
         path = self.native_session()
@@ -140,7 +174,7 @@ class FreeHandRunnerTest(unittest.TestCase):
 
     def test_missing_id_and_changed_id_are_contract_failures(self):
         path = self.native_session()
-        with patch.object(runner_module.subprocess, 'Popen', return_value=self.process('{"type":"result","status":"error"}\n', status=2)):
+        with patch.object(runner_module.subprocess, 'Popen', return_value=self.process('{"type":"result","status":"done"}\n')):
             with self.assertRaisesRegex(RuntimeError, 'did not report a session ID'):
                 self.runner.send('Start')
         self.runner.resume_session(path.name)
@@ -183,6 +217,31 @@ class FreeHandRunnerTest(unittest.TestCase):
         detached = int(pid_file.read_text())
         with self.assertRaises(ProcessLookupError):
             os.kill(detached, 0)
+
+    def test_nonzero_exit_reaps_real_detached_jobs_before_raising(self):
+        path = self.native_session()
+        pid_file = self.directory / 'detached.pid'
+        code = '''
+import pathlib, subprocess, sys, time
+child_code = "import os,pathlib,signal,sys,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); pathlib.Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)"
+subprocess.Popen([sys.executable, '-c', child_code, sys.argv[2]], start_new_session=True,
+                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+deadline = time.monotonic() + 5
+while not pathlib.Path(sys.argv[2]).exists():
+    assert time.monotonic() < deadline
+    time.sleep(.01)
+sys.stdin.read()
+print(sys.argv[1], flush=True)
+raise SystemExit(1)
+'''
+        with self.assertRaises(subprocess.CalledProcessError) as raised:
+            self.runner._run_command_once([sys.executable, '-c', code, self.event(path).strip(), str(pid_file)], 'Start')
+        self.assertEqual(raised.exception.returncode, 1)
+        self.assertEqual(self.runner.current_session_id, path.name)
+        detached = int(pid_file.read_text())
+        with self.assertRaises(ProcessLookupError):
+            os.kill(detached, 0)
+        self.assertEqual(json.loads(self.runner.events_log_file.read_text().splitlines()[-1])['return_code'], 1)
 
     def test_spawn_failure_and_failed_callback_raise(self):
         with patch.object(runner_module.subprocess, 'Popen', side_effect=FileNotFoundError('freehand')):

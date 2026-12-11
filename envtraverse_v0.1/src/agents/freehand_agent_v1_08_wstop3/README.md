@@ -54,10 +54,11 @@ stdout line, including retry events, and every stderr diagnostic updates
 records are retained in `freehand_events.jsonl`, with stderr also saved in
 `freehand_stderr.log`.
 
-Native results and nonzero exits are logged. When a valid native session remains,
-they return control to the environment inspection loop: FreeHand's `done`, error,
-or usage-limit status does not decide whether the environment is terminal.
-Codex's runner instead raises on a nonzero exit, entering supervisor recovery.
+Native results and exit codes are logged. Like Codex, a nonzero FreeHand exit
+ends the agent attempt and enters supervisor recovery if the environment is
+nonterminal and recovery attempts remain. A zero exit with valid session history
+returns to environment inspection and continuation; native result status does
+not decide whether the environment is terminal.
 Missing or invalid sessions, inconsistent session IDs, process launch failures,
 and local persistence failures enter the supervisor's bounded recovery path.
 At environment step zero, recovery starts a fresh native session; after progress,
@@ -66,7 +67,8 @@ use FreeHand's last-good transcript. The supervisor stops permanently for a
 terminal environment or after exhausting its configured recovery attempts; its
 inherited zero exit code on recovery exhaustion does not imply task success.
 The five stuck reminders apply per agent attempt and reset during recovery, as
-in the Codex baseline.
+in the Codex baseline. Persistent errors can exhaust recovery attempts; set
+`recovery_delay_seconds` to space retries when needed.
 
 FreeHand has no internal sandbox or approval gate, and the pinned runtime has no
 built-in web-search tool. Commands run directly inside the existing experiment

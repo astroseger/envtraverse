@@ -240,12 +240,15 @@ class FreeHandRunner:
             record({'type': 'freehand_process_exit', 'return_code': self.last_return_code,
                     'status': self.last_result.get('status') if self.last_result else None,
                     'session_id': self.current_session_id})
+        # Raising inside the turn's ProcessScope cleans detached jobs before the
+        # agent exits and the supervisor checks whether recovery is needed.
+        if self.last_return_code != 0:
+            raise subprocess.CalledProcessError(self.last_return_code, command)
         if self.current_session_id is None:
             raise RuntimeError('FreeHand did not report a session ID for the new session')
         self._validate_session(self.current_session_id, require_history=True)
-        # Native error/usage-limit statuses and nonzero exits are observations,
-        # not environment termination. The outer wstop3 loop still inspects the
-        # environment and applies its continuation/stuck/recovery policy.
+        # A zero exit returns to environment inspection. Native result status
+        # does not decide whether the environment is terminal.
 
     @staticmethod
     def _interrupt(_signum, _frame):

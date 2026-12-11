@@ -12,6 +12,7 @@ from pathlib import Path
 import shlex
 import signal
 import socket
+import subprocess
 import sys
 import tempfile
 
@@ -38,6 +39,8 @@ def fake_model(self):
         time.sleep(0.01)
     assert self.cfg['auth'] == 'chatgpt'
     assert self.cfg['provider'] == 'openai-responses'
+    if os.environ.get('FREEHAND_SMOKE_FAIL_MODEL') == '1':
+        raise RuntimeError('offline smoke requested model failure')
     self.meta['auth'] = 'chatgpt'
     self._req = self.trace.request({'model': self.cfg['model'], 'input': self.items}, 'input', self.meta['turn'])
     response = {'id': 'offline-response', 'status': 'completed', 'model': self.cfg['model'],
@@ -151,6 +154,50 @@ def main():
         assert meta['model_calls'] == 3
         assert not (native / 'auth.json').exists()
 
+        # A native CLI failure must escape to supervisor recovery, while keeping
+        # this exact session resumable. Only the model transport is synthetic;
+        # native error handling, state persistence, JSON and exit status are real.
+        failed = FreeHandRunner(workspace, root / 'agent.log', 'gpt-6.1-sol', 'high', started)
+        failed.resume_session(ready.read_text())
+        os.environ['FREEHAND_SMOKE_FAIL_MODEL'] = '1'
+        try:
+            with ProcessScope():
+                failed.send('Exercise an offline native model failure')
+        except subprocess.CalledProcessError as exc:
+            assert exc.returncode != 0 and exc.returncode == failed.last_return_code
+            assert exc.cmd[exc.cmd.index('--resume') + 1] == sid
+        else:
+            raise AssertionError('nonzero native CLI exit did not trigger recovery')
+        finally:
+            os.environ.pop('FREEHAND_SMOKE_FAIL_MODEL', None)
+        assert failed.current_session_id == sid
+        assert ready.read_text() == sid and ids == [sid]
+        assert [path.name for path in (native / 'sessions').iterdir() if path.is_dir()] == [sid]
+        events = [json.loads(line) for line in (root / 'freehand_events.jsonl').read_text().splitlines()]
+        exit_events = [event for event in events if event.get('type') == 'freehand_process_exit']
+        assert exit_events[-1]['return_code'] == failed.last_return_code
+        assert exit_events[-1]['session_id'] == sid
+        assert read_game_usage(native / 'sessions') == {
+            'input_tokens': 30, 'cached_input_tokens': 9, 'output_tokens': 6}
+
+        after_failure = FreeHandRunner(workspace, root / 'agent.log', 'gpt-6.1-sol', 'high', started)
+        after_failure.resume_session(ready.read_text())
+        with ProcessScope():
+            after_failure.send('Continue the same native session after the offline failure')
+        assert after_failure.current_session_id == sid
+        assert after_failure.last_return_code == 0
+        assert after_failure.last_result['status'] == 'replied'
+        assert after_failure.last_result['usage']['input_tokens'] == 40
+        assert ready.read_text() == sid and ids == [sid]
+        assert read_game_usage(native / 'sessions') == {
+            'input_tokens': 40, 'cached_input_tokens': 12, 'output_tokens': 8}
+        events = [json.loads(line) for line in (root / 'freehand_events.jsonl').read_text().splitlines()]
+        session_events = [event for event in events if event.get('type') == 'session']
+        assert [event['resumed'] for event in session_events] == [False, True, True, True]
+        assert all(event['id'] == sid for event in session_events)
+        transcript = json.loads((native / 'sessions' / sid / 'transcript.json').read_text())
+        assert len([item for item in transcript['items'] if item.get('role') == 'user']) >= 4
+
         # Exercise real pinned tool_bash: its shell creates a new process session;
         # a detached job must survive normal CLI turns and die at attempt cleanup.
         agent = Agent(root / 'tool-session')
@@ -170,7 +217,7 @@ def main():
             pass
         else:
             raise AssertionError('native detached child survived attempt cleanup')
-        print('PASS: real CLI new/resume JSON, early persisted ID, native history, direct live usage during a native tool and detached cleanup; no credentials or network.')
+        print('PASS: real CLI new/resume JSON, early persisted ID, native history, direct live usage during a native tool, nonzero native exit and exact-session recovery, and detached cleanup; no credentials or network.')
 
 
 if __name__ == '__main__':
