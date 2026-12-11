@@ -12,17 +12,19 @@ agent connects to the framework.
 
 ## Bundled agents
 
-The bundled agents use Codex and provide an environment-agnostic client to the LLM.
+The bundled agents use Codex, OpenCode, or FreeHand and provide an environment-agnostic client to the LLM.
 
 | Agent | Scope |
 | --- | --- |
 | [agent_v1](agent_v1/) | Environment-agnostic |
 | [agent_v1_01_wstop](agent_v1_01_wstop/) | Environment-agnostic; changes the instruction for returning control |
 | [agent_v1_08_wstop3](agent_v1_08_wstop3/) | Environment-agnostic; stops when repeated reminders yield no new actions |
+| [opencode_agent_v1_08_wstop3](opencode_agent_v1_08_wstop3/) | The same stop/recovery loop using OpenCode |
+| [freehand_agent_v1_08_wstop3](freehand_agent_v1_08_wstop3/) | The same stop/recovery loop using FreeHand and native ChatGPT login |
 | [test_arc3_agent_v1_02_wstop_wreset](test_arc3_agent_v1_02_wstop_wreset/) | ARC-AGI-3-specific reset management |
 
-The agent controller starts Codex, supplies prompts, and resumes it as needed.
-Codex uses its workspace and the client to solve the task. The client saves the
+The agent controller starts the selected harness, supplies prompts, and resumes it as needed.
+The harness uses its workspace and the client to solve the task. The client saves the
 description, actions, and observations, but does not choose a strategy.
 
 These agents accept the following settings inside `agent_parameters`:
@@ -125,8 +127,8 @@ to provide that location or adapt the integration; see
 
 ## Runners and deliberate isolation
 
-The supplied runners authenticate Codex through subscription accounts or an
-OpenAI API key. An agent using another provider or local inference needs an
+The supplied runners authenticate Codex, OpenCode, and FreeHand through ChatGPT
+accounts, or Codex through an OpenAI API key. An agent using another provider or local inference needs an
 adapted runner, for example to change authentication or expose a GPU or inference
 service. Shared scheduling and container helpers are in
 [src/controller/run_funs.py](../controller/run_funs.py).
