@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run experiments with a selected Codex or OpenCode authentication backend."""
+"""Run experiments with a selected Codex, OpenCode, or FreeHand authentication backend."""
 from __future__ import annotations
 
 import argparse
@@ -194,7 +194,7 @@ def run_scheduler(config: RunConfig, container_names: rf.ContainerNames,
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run games with Codex ChatGPT, OpenCode ChatGPT, or Codex API-key authentication.")
+    parser = argparse.ArgumentParser(description="Run games with Codex, OpenCode, or FreeHand ChatGPT accounts, or Codex API-key authentication.")
     rf.add_run_path_arguments(parser)
     return parser.parse_args(argv)
 
