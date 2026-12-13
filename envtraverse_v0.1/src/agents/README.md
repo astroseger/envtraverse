@@ -20,6 +20,7 @@ The bundled agents use Codex, OpenCode, or FreeHand and provide an environment-a
 | [agent_v1_01_wstop](agent_v1_01_wstop/) | Environment-agnostic; changes the instruction for returning control |
 | [agent_v1_08_wstop3](agent_v1_08_wstop3/) | Environment-agnostic; stops when repeated reminders yield no new actions |
 | [opencode_agent_v1_08_wstop3](opencode_agent_v1_08_wstop3/) | The same stop/recovery loop using OpenCode |
+| [freehand_agent_v1](freehand_agent_v1/) | The `agent_v1` baseline using FreeHand; stops after one ineffective reminder |
 | [freehand_agent_v1_08_wstop3](freehand_agent_v1_08_wstop3/) | The same stop/recovery loop using FreeHand and native ChatGPT login |
 | [test_arc3_agent_v1_02_wstop_wreset](test_arc3_agent_v1_02_wstop_wreset/) | ARC-AGI-3-specific reset management |
 

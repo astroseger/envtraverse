@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import os
@@ -10,24 +11,23 @@ import tempfile
 import unittest
 from unittest.mock import Mock, call, patch
 
-from src.agents.freehand_agent_v1_08_wstop3.prepare_run import prepare_run
 from src.agents.freehand_agent_v1_08_wstop3.agent.process_scope import ProcessScope
 
 ROOT = Path(__file__).resolve().parents[1]
-AGENT = ROOT / 'src/agents/freehand_agent_v1_08_wstop3'
 CONFIG = {'model': 'gpt-6.1-sol', 'reasoning_effort': 'max'}
 
 
-def load_modules():
+def load_modules(agent_name):
+    agent_dir = ROOT / 'src/agents' / agent_name / 'agent'
     names = ('agent', 'agent_funs', 'freehand_runner', 'process_scope', 'session_inspector')
     previous = {name: sys.modules.pop(name) for name in names if name in sys.modules}
-    sys.path.insert(0, str(AGENT / 'agent'))
+    sys.path.insert(0, str(agent_dir))
     try:
-        spec = importlib.util.spec_from_file_location('freehand_agent_subject', AGENT / 'agent/agent.py')
+        spec = importlib.util.spec_from_file_location('freehand_agent_subject', agent_dir / 'agent.py')
         agent = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(agent)
         sys.modules['agent'] = agent
-        spec = importlib.util.spec_from_file_location('freehand_supervisor_subject', AGENT / 'agent/agent_runner.py')
+        spec = importlib.util.spec_from_file_location('freehand_supervisor_subject', agent_dir / 'agent_runner.py')
         supervisor = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(supervisor)
         return agent, supervisor
@@ -39,10 +39,17 @@ def load_modules():
 
 
 class FreeHandPreparationTest(unittest.TestCase):
+    agent_name = 'freehand_agent_v1_08_wstop3'
+    reference_agent_name = 'agent_v1_08_wstop3'
+
+    def setUp(self):
+        self.agent_dir = ROOT / 'src/agents' / self.agent_name
+        self.prepare_run = importlib.import_module(f'src.agents.{self.agent_name}.prepare_run').prepare_run
+
     def test_native_session_and_trace_mounts_are_game_local_and_credentials_are_not_copied(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
-            prepared = prepare_run(path, 'http://server:8879', 'test-game', {
+            prepared = self.prepare_run(path, 'http://server:8879', 'test-game', {
                 **CONFIG, 'private_config': 'must-not-expose', 'additional_prompt_text': 'Extra instructions\n',
                 'http_read_timeout_seconds': 100, 'supervisor_inactivity_timeout_seconds': 110,
                 'recovery_delay_seconds': 2, 'max_recovery_attempts': 3,
@@ -77,12 +84,24 @@ class FreeHandPreparationTest(unittest.TestCase):
                         {'additional_prompt_text': None}, {'supervisor_inactivity_timeout_seconds': 0}):
             with self.subTest(changed=changed), tempfile.TemporaryDirectory() as directory:
                 with self.assertRaises(RuntimeError):
-                    prepare_run(Path(directory), 'http://server', 'game', {**CONFIG, **changed})
+                    self.prepare_run(Path(directory), 'http://server', 'game', {**CONFIG, **changed})
                 self.assertEqual(list(Path(directory).iterdir()), [])
 
+    def test_source_and_prepared_prompts_match_reference_bytes(self):
+        reference = ROOT / 'src/agents' / self.reference_agent_name / 'agent/prompts'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            self.prepare_run(path, 'http://server:8879', 'test-game', CONFIG)
+            for name in ('main_prompt.md', 'continuation.txt', 'continuation_string.txt',
+                         'stuck_reminder_prompt.txt'):
+                with self.subTest(prompt=name):
+                    expected = (reference / name).read_bytes()
+                    self.assertEqual((self.agent_dir / 'agent/prompts' / name).read_bytes(), expected)
+                    self.assertEqual((path / 'run/prompts' / name).read_bytes(), expected)
+
     def test_scientific_packages_match_codex_and_freehand_venv_does_not_replace_python(self):
-        baseline = (ROOT / 'src/agents/agent_v1_08_wstop3/Dockerfile').read_text()
-        dockerfile = (AGENT / 'Dockerfile').read_text()
+        baseline = (ROOT / 'src/agents' / self.reference_agent_name / 'Dockerfile').read_text()
+        dockerfile = (self.agent_dir / 'Dockerfile').read_text()
         def scientific_block(text):
             return text.split('RUN apt-get update && apt-get install -y --no-install-recommends')[1].split('ARG ')[0]
         self.assertEqual(scientific_block(dockerfile), scientific_block(baseline))
@@ -93,10 +112,20 @@ class FreeHandPreparationTest(unittest.TestCase):
         self.assertNotIn('ENV PATH', dockerfile)
 
 
+class FreeHandBaselinePreparationTest(FreeHandPreparationTest):
+    agent_name = 'freehand_agent_v1'
+    reference_agent_name = 'agent_v1'
+
+
 class FreeHandLifecycleTest(unittest.TestCase):
+    agent_name = 'freehand_agent_v1_08_wstop3'
+    reference_agent_name = 'agent_v1_08_wstop3'
+    reminder_limit = 5
+    reminder_includes_continuation = False
+
     @classmethod
     def setUpClass(cls):
-        cls.agent, cls.supervisor = load_modules()
+        cls.agent, cls.supervisor = load_modules(cls.agent_name)
 
     def setUp(self):
         self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -110,7 +139,7 @@ class FreeHandLifecycleTest(unittest.TestCase):
                                         SESSION_ID_TEMP_FILE=self.directory / '.freehand_session_id.tmp'))
         self.enterContext(patch.object(self.agent, 'setup_logger', return_value=Mock()))
         self.runner = Mock()
-        self.enterContext(patch.object(self.agent, 'FreeHandRunner', return_value=self.runner))
+        self.runner_factory = self.enterContext(patch.object(self.agent, 'FreeHandRunner', return_value=self.runner))
         self.subject = self.agent.SimpleAgent(self.workspace, game_name='test-game', **CONFIG)
         self.enterContext(patch.object(self.subject, 'run_client', return_value='current observation'))
         self.inspection = self.enterContext(patch.object(self.agent, 'inspect_sessions'))
@@ -119,20 +148,24 @@ class FreeHandLifecycleTest(unittest.TestCase):
         self.enterContext(patch.object(self.agent.time, 'sleep'))
 
     def expected_prompts(self):
-        directory = ROOT / 'src/agents/agent_v1_08_wstop3/agent/prompts'
+        directory = ROOT / 'src/agents' / self.reference_agent_name / 'agent/prompts'
         def read(name):
             return (directory / name).read_text().strip()
+        continuation = read('continuation.txt') + '\n' + read('continuation_string.txt')
+        reminder = read('stuck_reminder_prompt.txt')
+        if self.reminder_includes_continuation:
+            reminder = continuation + '\n' + reminder
         return (read('main_prompt.md') + '\n\n' + read('continuation_string.txt')
                 + '\n\nThe initial output of the game client:\ncurrent observation',
-                read('continuation.txt') + '\n' + read('continuation_string.txt'),
-                read('stuck_reminder_prompt.txt'))
+                continuation, reminder)
 
-    def test_reference_prompts_and_five_ineffective_reminders(self):
+    def test_exact_reference_prompts_and_stop_after_ineffective_reminder_budget(self):
         initial, continuation, reminder = self.expected_prompts()
-        self.inspection.side_effect = [self.agent.SessionInspection(step_index=7, terminal=False)] * 7
+        self.inspection.side_effect = [self.agent.SessionInspection(step_index=7, terminal=False)] * (self.reminder_limit + 2)
         self.assertEqual(self.subject.run(), 0)
         self.assertEqual(self.runner.send.call_args_list,
-                         [call(initial), call(continuation)] + [call(reminder)] * 5)
+                         [call(initial), call(continuation)] + [call(reminder)] * self.reminder_limit)
+        self.assertEqual(self.inspection.call_count, self.reminder_limit + 2)
         self.git.assert_not_called()
 
     def test_successful_native_turn_does_not_stop_nonterminal_environment(self):
@@ -146,22 +179,36 @@ class FreeHandLifecycleTest(unittest.TestCase):
 
     def test_progress_resets_reminders_then_terminal_stops(self):
         initial, continuation, reminder = self.expected_prompts()
+        steps = [1] * (self.reminder_limit + 1) + [2] * (self.reminder_limit + 1)
         self.inspection.side_effect = [self.agent.SessionInspection(step_index=step, terminal=False)
-                                       for step in (1, 1, 2, 2)] + [self.agent.SessionInspection(step_index=3, terminal=True)]
+                                       for step in steps] + [self.agent.SessionInspection(step_index=3, terminal=True)]
         self.assertEqual(self.subject.run(), 0)
         self.assertEqual(self.runner.send.call_args_list,
-                         [call(initial), call(continuation), call(reminder), call(continuation), call(reminder)])
+                         [call(initial)] + ([call(continuation)] + [call(reminder)] * self.reminder_limit) * 2)
 
-    def test_additional_prompt_is_present_in_initial_and_continuation(self):
+    def test_terminal_after_initial_turn_needs_no_continuation_or_git_snapshot(self):
+        initial, _, _ = self.expected_prompts()
+        self.inspection.return_value = self.agent.SessionInspection(step_index=1, terminal=True)
+        self.assertEqual(self.subject.run(), 0)
+        self.runner.send.assert_called_once_with(initial)
+        self.git.assert_not_called()
+
+    def test_additional_prompt_is_present_in_initial_and_all_continuations(self):
         self.subject.additional_prompt_text = 'Extra instructions'
         self.inspection.side_effect = [self.agent.SessionInspection(step_index=1, terminal=False),
+                                      self.agent.SessionInspection(step_index=1, terminal=False),
                                       self.agent.SessionInspection(step_index=2, terminal=True)]
-        self.subject.run()
-        for sent in self.runner.send.call_args_list:
+        self.assertEqual(self.subject.run(), 0)
+        self.assertEqual(self.runner.send.call_count, 3)
+        for sent in self.runner.send.call_args_list[:2]:
             self.assertIn('\n\nExtra instructions\n\n', sent.args[0])
+        if self.reminder_includes_continuation:
+            self.assertIn('\n\nExtra instructions\n\n', self.runner.send.call_args.args[0])
+        else:
+            self.assertEqual(self.runner.send.call_args.args[0], self.subject.stuck_reminder_prompt)
 
     def test_step_zero_new_session_then_progress_resumes_exact_saved_id(self):
-        self.runner.send.side_effect = lambda prompt: self.agent.save_session_id('saved-session')
+        self.runner.send.side_effect = lambda prompt: self.runner_factory.call_args.kwargs['on_session_started']('saved-session')
         self.subject.init_recovery()
         self.runner.new_session.assert_called_once_with()
         self.runner.resume_session.assert_not_called()
@@ -223,6 +270,13 @@ class FreeHandLifecycleTest(unittest.TestCase):
         lines = runner_log.read_text().splitlines()
         self.assertTrue(lines[-1].endswith('agent_runner.py: stop condition met; stopping supervisor'))
         self.assertNotIn('terminating agent', '\n'.join(lines))
+
+
+class FreeHandBaselineLifecycleTest(FreeHandLifecycleTest):
+    agent_name = 'freehand_agent_v1'
+    reference_agent_name = 'agent_v1'
+    reminder_limit = 1
+    reminder_includes_continuation = True
 
 
 @unittest.skipUnless(sys.platform == 'linux', 'Linux process scopes and subreaper supervision')

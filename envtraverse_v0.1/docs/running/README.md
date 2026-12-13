@@ -315,6 +315,7 @@ supports your backend. These are the main choices:
 | Codex stop after repeated inactivity | `agent_v1_08_wstop3` | `codex_chatgpt_accounts`, `codex_openai_api_key` | All bundled environments |
 | [OpenCode baseline](../../src/agents/opencode_agent_v1/README.md) | `opencode_agent_v1` | `opencode_chatgpt_accounts` | All bundled environments |
 | OpenCode stop after repeated inactivity | `opencode_agent_v1_08_wstop3` | `opencode_chatgpt_accounts` | All bundled environments |
+| [FreeHand baseline](../../src/agents/freehand_agent_v1/README.md) | `freehand_agent_v1` | `freehand_chatgpt_accounts` | All bundled environments |
 | [FreeHand stop after repeated inactivity](../../src/agents/freehand_agent_v1_08_wstop3/README.md) | `freehand_agent_v1_08_wstop3` | `freehand_chatgpt_accounts` | All bundled environments |
 | Codex Controlled_RESET | `test_arc3_agent_v1_02_wstop_wreset` | `codex_chatgpt_accounts`, `codex_openai_api_key` | ARC-AGI-3 adapters that emit `metadata.txt` |
 
@@ -552,7 +553,7 @@ The agents `agent_v1`, `agent_v1_01_wstop`, and `agent_v1_08_wstop3` accept
 `CODEX_VERSION`.
 Use an exact version for reproducible runs.
 
-`freehand_agent_v1_08_wstop3` accepts `FREEHAND_VERSION` (default: `0.1.5` from
+`freehand_agent_v1` and `freehand_agent_v1_08_wstop3` accept `FREEHAND_VERSION` (default: `0.1.5` from
 PyPI). Keep it aligned with the account tools.
 
 Names must match `ARG` declarations in the selected Dockerfile and values must be
