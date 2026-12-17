@@ -186,6 +186,7 @@ run_mc/
     actions.jsonl
     result.json
     verdict_state.json
+    telemetry/ticks.bin
     frames.jsonl
     frames/*.jpg
     docker.log
@@ -198,6 +199,49 @@ release events. The frame manifest records capture sequence/timestamps. The
 first version records JPEGs; it does not encode video on the fly. Sparse frames
 miss short events and cannot establish exactly which frame a model read.
 Actions plus the seed do not provide deterministic replay of Minecraft.
+
+### Inspect server tick timing
+
+The server observer records completed ticks from server start to shutdown,
+including ticks before readiness and after the verdict. The log stays private
+and has no effect on the verdict. If you have an older server image, rebuild it once with
+`docker build -t minecraft-realtime-server src/server/environments/minecraft_realtime/game/server`
+from the EnvTraverse source directory, or use the launcher's `--rebuild-images`.
+
+Run `python3 analysis_scripts/minecraft_realtime/analyze_ticks.py /path/to/experiment`
+to [check all sessions for slowdowns](../../../../analysis_scripts/README.md#check-for-minecraft-slowdowns).
+The analyzer reads the binary files directly.
+
+After shutdown, export a session's log to CSV with the Python standard library.
+
+```bash
+python3 src/server/environments/minecraft_realtime/tick_log.py \
+  "/path/to/experiment/run_mc/sessions/<session-id>/telemetry/ticks.bin" > ticks.csv
+```
+
+- `tick` matches the Minecraft counter in events and snapshots. Use the tick
+  numbers in `initial_state.json` and `verdict_state.json` to locate the evaluated
+  part of the run.
+- `interval_ms` measures elapsed time between consecutive tick starts. At 20 TPS
+  the target is 50 ms. A long interval followed by short ones can reveal a stall
+  and recovery. This column is empty for the first tick and after a missing tick.
+- `duration_ms` measures elapsed time between Fabric's start and end callbacks,
+  including any observer snapshot work. It includes time waiting for the CPU.
+- `start_ns` and `end_ns` are monotonic offsets from logger initialization.
+  `start_unix_ms` uses the wall clock sampled at initialization to approximately
+  align ticks with actions and frames.
+
+The server thread places samples in a fixed 2,048-entry buffer. A background
+thread writes batches about once per second and drains the buffer on normal
+shutdown. A full buffer drops new samples so gameplay can continue. The exporter
+retains readable rows and exits with an error if samples were dropped or the
+file was cut short. A disk error disables tick logging for that server.
+
+The big-endian binary format starts with eight ASCII bytes `MCTICK01` and a
+signed 64-bit Unix timestamp in milliseconds. Each record contains a signed
+32-bit tick and two signed 64-bit offsets in nanoseconds (20 bytes per tick,
+about 7.2 MB in five hours at 20 TPS). The final record uses tick `-1` followed
+by the counts of written and dropped samples.
 
 ## Parallel games
 

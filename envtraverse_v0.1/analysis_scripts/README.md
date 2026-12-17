@@ -197,6 +197,33 @@ records by session alias. The main table shows normalized cost tokens in million
 JSON includes the unrounded `cost_tokens` value. Sessions without a cost record
 show `?` in the table and `null` in JSON.
 
+### Check for Minecraft slowdowns
+
+~~~bash
+python3 minecraft_realtime/analyze_ticks.py /path/to/experiment
+python3 minecraft_realtime/analyze_ticks.py /path/to/session/telemetry/ticks.bin --all-ticks --json
+~~~
+
+The script reads the [server tick logs](../src/server/environments/minecraft_realtime/README.md#inspect-server-tick-timing)
+directly. You can also pass `run_mc/` or one session directory. It checks the task
+from `session.json`'s `ready_at` to `result.json`'s `finished_at` when both are
+available. It checks the full log otherwise or when you pass `--all-ticks`.
+Times in parentheses are seconds from the beginning of that period.
+
+- `--gap-ms 100` warns when a tick or the gap between successive tick starts
+  lasts at least 100 ms. This catches stalls even when fast catch-up ticks
+  restore the average to 20 TPS. Gaps crossing a task boundary count only for
+  the time inside the task.
+- `--min-tps 19` warns when a complete rolling 1-second or 10-second window
+  falls below 19 ticks per second. The script counts starts after each anchor
+  tick through the end of the window. If there is no full second, it checks
+  average TPS. The average uses complete, consecutive intervals.
+
+Warnings identify the worst occurrence for each check. They leave the exit
+status at zero. Missing, damaged or incomplete logs are marked `INCOMPLETE`
+and cause exit status 1 after the other sessions have been checked. Missing
+ticks break rolling windows so lost records cannot create a false stall.
+
 ## Report versions and cost conventions
 
 The scripts retain two report formats:
