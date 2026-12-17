@@ -44,12 +44,14 @@ def test_wrapper_requires_eula_before_starting_any_process(tmp_path, monkeypatch
 def test_wrapper_reports_invalid_render_fps_before_image_preparation(tmp_path, monkeypatch, capsys):
     config = tmp_path / "run_config.yaml"
     config.write_text("environment: minecraft_realtime\nenvironment_parameters:\n  render_fps: 15\n")
-    monkeypatch.setattr(mc, "needs_image_build", lambda **kw: pytest.fail("unexpected image preparation"))
+    monkeypatch.setattr(mc, "build_commands", lambda *a, **kw: pytest.fail("unexpected image preparation"))
     assert mc.main(["--run-root", str(tmp_path), "--accept-eula"]) == 1
     assert "render_fps must be an integer multiple of 10" in capsys.readouterr().err
 
 
-def test_wrapper_drains_runtime_after_controller(tmp_path, monkeypatch):
+def test_wrapper_builds_before_pinning_and_drains_runtime_after_controller(tmp_path, monkeypatch):
+    monkeypatch.delenv("MC_SERVER_IMAGE", raising=False)
+    monkeypatch.delenv("MC_CLIENT_IMAGE", raising=False)
     config = tmp_path / "config.yaml"
     config.write_text("environment: minecraft_realtime\n")
     calls = []
@@ -63,38 +65,36 @@ def test_wrapper_drains_runtime_after_controller(tmp_path, monkeypatch):
     def start(root, command, **kwargs):
         calls.append(("start", command))
         return Process("runtime" if command[1].endswith("run.sh") else "setup")
+    def pin(environment):
+        calls.append(("pin", None))
+        return {}
     monkeypatch.setattr(mc, "start_process", start)
-    monkeypatch.setattr(mc, "needs_image_build", lambda **kw: True)
-    monkeypatch.setattr(mc, "pin_images", lambda env: {})
+    monkeypatch.setattr(mc, "pin_images", pin)
     monkeypatch.setattr(mc.subprocess, "Popen", lambda *a, **kw: Process("controller"))
     monkeypatch.setattr(mc, "wait_process", lambda *a, **kw: 0)
     monkeypatch.setattr(mc, "wait_ready", lambda *a, **kw: {"status": "ready"})
     monkeypatch.setattr(mc.threading, "Thread", Thread)
     monkeypatch.setattr(mc, "stop_process", lambda p, **kw: calls.append(("stop", p.label)) if p else None)
     assert mc.run_experiment(ROOT, config, paths=rf.RunPaths(tmp_path), accept_eula=True) == 0
+    builds = [command for kind, command in calls if kind == "start" and command[:2] == ["docker", "build"]]
+    assert len(builds) == 2
+    assert calls.index(("pin", None)) == len(builds)
+    for command in builds:
+        assert "--no-cache" not in command
+        assert "--pull" not in command
     assert [label for kind, label in calls if kind == "stop"] == ["setup", "controller", "runtime"]
     runtime_command = next(command for kind, command in calls
                            if kind == "start" and command[1].endswith("run.sh"))
     assert "--max-sessions" not in runtime_command
 
 
-def test_prepared_images_are_reused_by_default(monkeypatch):
+def test_failed_build_aborts_instead_of_pinning_an_old_image(tmp_path, monkeypatch):
+    config = tmp_path / "config.yaml"
+    config.write_text("environment: minecraft_realtime\n")
     monkeypatch.delenv("MC_SERVER_IMAGE", raising=False)
-    monkeypatch.delenv("MC_CLIENT_IMAGE", raising=False)
-    monkeypatch.setattr(mc, "inspect_images", lambda: {
-        "server": {"prepared": True}, "client": {"prepared": True}})
-    assert mc.needs_image_build() is False
-    assert mc.needs_image_build(skip=True) is False
-    assert mc.needs_image_build(rebuild=True) is True
-
-
-def test_missing_or_old_images_are_prepared_once(monkeypatch):
-    monkeypatch.delenv("MC_SERVER_IMAGE", raising=False)
-    monkeypatch.delenv("MC_CLIENT_IMAGE", raising=False)
-    monkeypatch.setattr(mc, "inspect_images", lambda: {
-        "server": {"prepared": True}, "client": {"prepared": False}})
-    assert mc.needs_image_build() is True
-    with pytest.raises(RuntimeError, match="prepared assets"):
-        mc.needs_image_build(skip=True)
-    monkeypatch.setattr(mc, "inspect_images", lambda: {"server": None, "client": None})
-    assert mc.needs_image_build() is True
+    monkeypatch.setattr(mc, "start_process", lambda *a, **kw: object())
+    monkeypatch.setattr(mc, "wait_process", lambda *a, **kw: 1)
+    monkeypatch.setattr(mc, "stop_process", lambda *a, **kw: None)
+    monkeypatch.setattr(mc, "pin_images", lambda env: pytest.fail("unexpected image pin"))
+    with pytest.raises(RuntimeError, match="image setup failed"):
+        mc.run_experiment(ROOT, config, paths=rf.RunPaths(tmp_path), accept_eula=True)

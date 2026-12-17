@@ -17,7 +17,7 @@ import yaml
 
 from src.controller import run_funs as rf
 from src.server.environments.minecraft_realtime.game.client.options import validate_render_fps
-from src.server.environments.minecraft_realtime.images import DEFAULT_IMAGES, inspect_images, pin_images
+from src.server.environments.minecraft_realtime.images import build_commands, pin_images
 
 ROOT = rf.ROOT
 
@@ -76,26 +76,8 @@ def wait_ready(process, root: Path, shutdown, timeout=60):
     raise RuntimeError("Minecraft runtime did not become ready within 60 seconds")
 
 
-def needs_image_build(*, rebuild=False, skip=False):
-    if rebuild and skip:
-        raise RuntimeError("Choose either --rebuild-images or --skip-build")
-    images = inspect_images()
-    unprepared = []
-    for service, image in images.items():
-        configured = os.environ.get(f"MC_{service.upper()}_IMAGE", DEFAULT_IMAGES[service])
-        if configured != DEFAULT_IMAGES[service]:
-            if image is None:
-                raise RuntimeError(f"Configured custom Minecraft image does not exist: {configured}")
-        elif image is None or not image["prepared"]:
-            unprepared.append(service)
-    if skip and unprepared:
-        raise RuntimeError("Minecraft images are missing or lack prepared assets; run without --skip-build once")
-    return rebuild or bool(unprepared)
-
-
 def run_experiment(source_root: Path, run_config: Path, *, paths=None,
-                   accept_eula=False, skip_build=False, rebuild_images=False,
-                   spectator_port=8766):
+                   accept_eula=False, spectator_port=8766):
     paths = paths or rf.RunPaths()
     for directory in (paths.run_dir, paths.run_mc_dir):
         if os.path.lexists(directory):
@@ -129,15 +111,13 @@ def run_experiment(source_root: Path, run_config: Path, *, paths=None,
     for signum in (signal.SIGINT, signal.SIGTERM):
         previous[signum] = signal.signal(signum, request_stop)
     try:
-        if needs_image_build(rebuild=rebuild_images, skip=skip_build):
-            print("[mc] Preparing Minecraft images and reusable assets. Later runs reuse these images.", flush=True)
-            setup = start_process(source_root, ["bash", str(host / "setup.sh")])
+        runtime_environment = dict(os.environ)
+        print("[mc] Checking default Minecraft images with Docker's build cache.", flush=True)
+        for command in build_commands(runtime_environment):
+            setup = start_process(source_root, command, stdout=subprocess.DEVNULL)
             code = wait_process(setup, shutdown)
             if code:
                 raise RuntimeError(f"Minecraft image setup failed ({code})")
-        else:
-            print("[mc] Reusing prepared Minecraft images; no build or asset installation.", flush=True)
-        runtime_environment = dict(os.environ)
         resolved = pin_images(runtime_environment)
         for service, image in resolved.items():
             print(f"[mc] Frozen {service} image: {image['id']}", flush=True)
@@ -182,17 +162,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     rf.add_run_path_arguments(parser)
     parser.add_argument("--accept-eula", action="store_true", help="Accept https://www.minecraft.net/eula for this installation")
-    build = parser.add_mutually_exclusive_group()
-    build.add_argument("--skip-build", action="store_true", help="Require existing prepared images; normally reused automatically")
-    build.add_argument("--rebuild-images", action="store_true", help="Rebuild the Minecraft images; reusable asset/dependency layers stay cached")
     parser.add_argument("--spectator-port", type=int, default=8766, help="Loopback viewer port; 0 chooses a free port")
     args = parser.parse_args(argv)
     try:
         paths = rf.RunPaths(args.run_root, args.accounts_dir)
         return run_experiment(ROOT, paths.resolve_config(args.run_config), paths=paths,
-                              accept_eula=args.accept_eula, skip_build=args.skip_build,
-                              rebuild_images=args.rebuild_images,
-                              spectator_port=args.spectator_port)
+                              accept_eula=args.accept_eula, spectator_port=args.spectator_port)
     except (OSError, RuntimeError, ValueError, yaml.YAMLError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

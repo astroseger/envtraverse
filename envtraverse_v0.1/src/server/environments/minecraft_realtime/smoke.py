@@ -1,6 +1,6 @@
 """Live timeout/frames/controls check through the unchanged EnvTraverse HTTP server.
 
-Requires built game images, Flask (the ordinary server dependency), Docker, and
+Requires Flask (the ordinary server dependency), Docker, and
 EULA acceptance. Creates a disposable fresh world, never uses model credentials,
 and retains its report/recordings in the specified new run root.
 """
@@ -19,6 +19,11 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
+if __package__:
+    from .images import build_images, pin_images
+else:  # Direct execution of smoke.py
+    from images import build_images, pin_images
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
@@ -34,13 +39,16 @@ def main(argv=None):
     server_source = package.parents[1] / "server.py"
     if not server_source.is_file():
         parser.error("Run this smoke test from the installed EnvTraverse environment package")
+    # Keep the build outside the 30-second runtime readiness timeout.
+    environment = dict(os.environ, PYTHONPATH=str(package.parent) + os.pathsep + os.getenv("PYTHONPATH", ""))
+    build_images(environment)
+    pin_images(environment)
     root.mkdir(parents=True, exist_ok=True)
     alias = uuid4().hex
     workspace = root / "run" / alias / "run/agent_run"
     workspace.mkdir(parents=True)
     server_dir = root / "run" / alias / "server"
     server_dir.mkdir()
-    environment = dict(os.environ, PYTHONPATH=str(package.parent) + os.pathsep + os.getenv("PYTHONPATH", ""))
     runtime = server = None
     checks = []
     token = None

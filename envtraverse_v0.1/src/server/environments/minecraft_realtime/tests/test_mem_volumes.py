@@ -183,10 +183,10 @@ def stub_start(backend, monkeypatch, health):
 
 
 @pytest.mark.parametrize("extra", [{}, {"latest_frame_path": "/wrong/latest_frame.jpg", "latest_frame_ready": True}])
-def test_cached_client_without_ram_publication_fails_with_rebuild_guidance(tmp_path, monkeypatch, extra):
+def test_client_without_ram_publication_reports_incompatible_image(tmp_path, monkeypatch, extra):
     backend = memory_backend(tmp_path)
     stub_start(backend, monkeypatch, {"capture_ready": True, "client": {"state": "running"}, **extra})
-    with pytest.raises(RuntimeError, match="--rebuild-images"):
+    with pytest.raises(RuntimeError, match="RAM frame volume.*MC_CLIENT_IMAGE"):
         backend.start()
 
 
