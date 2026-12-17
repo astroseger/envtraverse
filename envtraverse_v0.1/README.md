@@ -5,6 +5,7 @@ interactive environments. It lets you evaluate the same agent in different
 environments without changing its code or prompts.
 
 For setup and examples, see [Running experiments](docs/running/README.md).
+For test dependencies and commands, see [Running tests](docs/testing.md).
 
 ## Common interaction interface
 
@@ -75,7 +76,7 @@ to integrate a new agent.
 
 The shared [run_controller.py](run_controller.py) selects authentication through
 the configuration's `backend`: `codex_chatgpt_accounts`,
-`opencode_chatgpt_accounts`, or `codex_openai_api_key`. The independent `agent`
+`opencode_chatgpt_accounts`, `freehand_chatgpt_accounts`, or `codex_openai_api_key`. The independent `agent`
 field selects the agent implementation.
 
 Start with an example from [run_config_examples/](run_config_examples/).

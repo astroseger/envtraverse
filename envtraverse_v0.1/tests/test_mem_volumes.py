@@ -40,7 +40,8 @@ class MemVolumeConfigurationTest(unittest.TestCase):
     def test_mounts_cannot_hide_existing_mounts_or_overlap_each_other(self):
         for target in ("ram", "/", "//", "/ram/../data", "/ram\n", "/ram,readonly", "/ram:other",
                        "/data", "/data/child", "/client", "/observations", "/home/user",
-                       "/home/user/run/agent_run", "/home/user/.codex", "/dev/shm", "/app"):
+                       "/home/user/run/agent_run", "/home/user/.codex", "/home/user/.freehand",
+                       "/home/user/.freehand/auth.json", "/dev/shm", "/app"):
             with self.subTest(target=target), self.assertRaisesRegex(RuntimeError, "mem_disk_mounts"):
                 self.parse([{"mount": target, "size": "10mb"}])
         for first, second in (("/ram", "/ram"), ("/ram", "/ram/child"), ("/ram/child", "/ram"),

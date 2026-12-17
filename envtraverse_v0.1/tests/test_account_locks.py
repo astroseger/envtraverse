@@ -26,7 +26,7 @@ class AccountLocksTest(unittest.TestCase):
         self.account.mkdir()
 
     def test_each_kind_is_nonblocking_and_releases_on_exit(self):
-        for kind in ("codex", "opencode"):
+        for kind in ("codex", "opencode", "freehand"):
             with self.subTest(kind=kind):
                 with locks.account_lock(self.account, kind=kind) as fd:
                     path = self.root / f".{self.account.name}.{kind}.lock"

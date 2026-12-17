@@ -52,6 +52,8 @@ public final class ObserverMod implements ModInitializer {
     private final Map<UUID, JsonObject> dragonCredits = new HashMap<>();
     private final Set<UUID> completedDragons = new HashSet<>();
     private MinecraftServer server;
+    private TickLog tickLog;
+    private long tickStart;
     private long seq;
     private int deaths, respawns, disconnects, dragonDefeats, dragonKills;
     private boolean priorDragonKill;
@@ -66,15 +68,21 @@ public final class ObserverMod implements ModInitializer {
                     && end.getEnderDragonFight().hasPreviouslyKilled();
             try { Files.createDirectories(directory); }
             catch (IOException e) { throw new IllegalStateException("Cannot create telemetry directory", e); }
+            tickLog = new TickLog(() -> Files.newOutputStream(directory.resolve("ticks.bin"),
+                    StandardOpenOption.CREATE_NEW), LOG::warn);
             event("server_started", new JsonObject());
             snapshot(false);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(s -> {
             event("server_stopped", new JsonObject());
             snapshot(true);
+            if (tickLog != null) tickLog.close();
         });
+        ServerTickEvents.START_SERVER_TICK.register(s -> tickStart = System.nanoTime());
         ServerTickEvents.END_SERVER_TICK.register(s -> {
-            if (s.getTicks() % 10 == 0) snapshot(false);
+            int tick = s.getTicks();
+            if (tick % 10 == 0) snapshot(false);
+            if (tickLog != null) tickLog.record(tick, tickStart, System.nanoTime());
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
             if (matches(handler.player)) {

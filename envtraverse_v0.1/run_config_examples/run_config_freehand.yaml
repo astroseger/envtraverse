@@ -1,0 +1,23 @@
+backend: freehand_chatgpt_accounts
+agent: freehand_agent_v1_08_wstop3
+agent_parameters:
+  # Plain OpenAI model ID; no openai/ prefix or #effort suffix.
+  model: gpt-6.1-sol
+  reasoning_effort: high
+  # additional_prompt_text: ""
+  # supervisor_inactivity_timeout_seconds: 7200
+  # recovery_delay_seconds: 0
+  # max_recovery_attempts: 10
+
+# The Dockerfile pins FreeHand's PyPI package; optionally select another tested version.
+# agent_docker_build_args:
+#   FREEHAND_VERSION: "0.1.5"
+
+environment: example
+environment_parameters:
+  target: 3
+games: [counter]
+
+# Native FreeHand logins, mounted read/write in their original location.
+# Each game's sessions and traces persist in its run directory.
+accounts: [account01]

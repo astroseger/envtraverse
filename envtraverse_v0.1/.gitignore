@@ -10,3 +10,7 @@
 
 # Real-Time Minecraft experiment output
 /run_mc/
+
+# Isolated host test environment and pytest cache.
+/.venv-tests/
+/.pytest_cache/

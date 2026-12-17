@@ -20,7 +20,7 @@ from environments.arc3_minimal_img_wnoise3 import environment_manager as environ
 from environments.arc3_minimal_img_wnoise3 import ffd
 
 PROJECT = Path(__file__).resolve().parents[5]
-CONFIG = yaml.safe_load((PROJECT / "run_config_arc3_minimal_img_wnoise3.yaml").read_text())
+CONFIG = yaml.safe_load((PROJECT / "run_config_examples" / "run_config_arc3_minimal_img_wnoise3.yaml").read_text())
 RAW = CONFIG["environment_parameters"]
 SETTINGS = images.ImageNoiseParameters.from_dict(RAW["image_noise"])
 CLEAN = replace(SETTINGS, color_noise=replace(SETTINGS.color_noise, enabled=False))

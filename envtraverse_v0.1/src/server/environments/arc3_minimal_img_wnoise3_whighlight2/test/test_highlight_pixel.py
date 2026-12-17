@@ -12,7 +12,10 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from test_image_noise import CLEAN, RAW, SETTINGS, board, environment, ffd, images, observation
+if __package__:
+    from .test_image_noise import CLEAN, RAW, SETTINGS, board, environment, ffd, images, observation
+else:  # Standalone unittest discovery imports sibling modules at the top level.
+    from test_image_noise import CLEAN, RAW, SETTINGS, board, environment, ffd, images, observation
 from environments.arc3_minimal_img_wnoise3 import artifacts_preprocessing as original
 
 

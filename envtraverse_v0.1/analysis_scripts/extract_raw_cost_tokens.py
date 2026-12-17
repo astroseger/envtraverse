@@ -11,8 +11,10 @@ import sys
 from typing import Any
 
 if __package__:
+    from .freehand_usage import read_game_usage as read_freehand_usage
     from .server_logs import game_server_logs, read_session, read_start_attempt
 else:
+    from freehand_usage import read_game_usage as read_freehand_usage
     from server_logs import game_server_logs, read_session, read_start_attempt
 
 
@@ -97,17 +99,28 @@ def read_opencode_usage_snapshot(path: Path) -> dict[str, int]:
 def extract_token_counts(
     log_path: Path, *, readable: Callable[[Path], bool] | None = None,
 ) -> dict[str, int]:
-    """Prefer recorded OpenCode session usage, otherwise extract stdout counters.
+    """Read current native FreeHand usage, OpenCode snapshots, or stdout counters.
 
+    FreeHand sessions are reread on every call, including during execution.
+    Counts cover persisted responses, excluding a request still in progress.
     Repeated thread.started events (resumes/recovery) do not reset a thread's
     counters. The OpenCode stdout fallback deduplicates completed steps by
     session/message and warns that root-session output is incomplete.
     """
-    snapshot = log_path.with_name(OPENCODE_USAGE_FILENAME)
-    source = snapshot if snapshot.exists() or snapshot.is_symlink() else log_path
+    sessions_dir = log_path.with_name("freehand_sessions")
+    freehand_detected = any(path.exists() or path.is_symlink() for path in (
+        sessions_dir, log_path.with_name(".freehand_session_id"), log_path.with_name("freehand_events.jsonl"),
+    ))
+    opencode_snapshot = log_path.with_name(OPENCODE_USAGE_FILENAME)
+    has_opencode_snapshot = opencode_snapshot.exists() or opencode_snapshot.is_symlink()
+    if freehand_detected and has_opencode_snapshot:
+        raise ValueError(f"Multiple harness usage sources beside {log_path}")
+    if freehand_detected:
+        return read_freehand_usage(sessions_dir, readable=readable)
+    source = opencode_snapshot if has_opencode_snapshot else log_path
     if readable is not None and not readable(source):
         raise FileNotFoundError(f"Token usage unavailable: {source}")
-    if source == snapshot:
+    if has_opencode_snapshot:
         return read_opencode_usage_snapshot(source)
     opencode_detected = any(log_path.with_name(name).exists() for name in
                             (".opencode_session_id", "opencode_events.jsonl", "opencode_stderr.log"))

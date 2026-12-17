@@ -1,0 +1,56 @@
+# Running tests
+
+Run these commands from the repository root on Linux with Python 3.11 or later:
+
+```bash
+python3 -m venv .venv-tests
+.venv-tests/bin/python -m pip install -r tests/requirements.txt
+.venv-tests/bin/python -m pytest -q
+```
+
+The test environment is separate from system Python and the experiment Docker
+images. The requirements include Flask/Werkzeug for server and HTTP-client tests,
+plus the ARC image dependencies, including OpenCV. Installing the test runner
+alone is insufficient for these suites.
+
+The default suite covers the controller, agents, account tools, analysis,
+HTTP server/client, Minecraft unit tests, and ARC image transformations. Tests
+use local fixtures and mocked model/game services; no ChatGPT login is needed.
+Docker/model integration checks remain opt-in as documented in their test files.
+Video tests require `ffmpeg` and `ffprobe` and skip when those programs are absent.
+
+For the controller and agent tests alone:
+
+```bash
+.venv-tests/bin/python -m pytest -q tests
+```
+
+`pytest.ini` explicitly selects these suites and uses pytest's
+[importlib mode](https://docs.pytest.org/en/stable/explanation/pythonpath.html#import-modes)
+to keep similarly named test modules distinct. Image tests read the checked-in
+configuration examples under `run_config_examples/`, not local run configs.
+
+## Independent projects
+
+Terminal-Bench's host runtime and the vendored Labyrinth project have their own
+test imports and entrypoints. Run them in separate processes; their tests are
+retained, but are not collected by the default EnvTraverse command above.
+
+The Terminal-Bench unit suite uses its existing test script. This override lets
+it use the test environment without installing the live Harbor/Docker setup:
+
+```bash
+PYTHON="$PWD/.venv-tests/bin/python" \
+  bash src/server/environments/terminal_bench/host_runtime/test.sh -q
+```
+
+Live Terminal-Bench and native Harbor checks keep their existing opt-in
+requirements; see the [Terminal-Bench guide](../src/server/environments/terminal_bench/README.md).
+
+Run Labyrinth's tests with its own pytest configuration and import mode:
+
+```bash
+.venv-tests/bin/python -m pytest -q --import-mode=prepend \
+  -c src/server/environments/agimaze_single/labyrinth/pyproject.toml \
+  src/server/environments/agimaze_single/labyrinth/tests
+```
