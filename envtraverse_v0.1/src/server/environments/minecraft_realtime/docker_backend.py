@@ -186,8 +186,8 @@ class DockerBackend:
                 if self.frame_volume is not None:
                     if (health.get("latest_frame_path") != MEMORY_FRAME_PATH
                             or "latest_frame_ready" not in health):
-                        raise RuntimeError("Minecraft client image does not support the configured RAM frame volume; "
-                                           "restart with run_controller_mc.py --rebuild-images")
+                        raise RuntimeError("Minecraft client image does not support the configured RAM frame volume. "
+                                           "Restart the runtime with the default client or update MC_CLIENT_IMAGE.")
                     if health.get("capture_error"):
                         raise RuntimeError("Minecraft frame publication failed: " + str(health["capture_error"]))
                 client = health.get("client", {})

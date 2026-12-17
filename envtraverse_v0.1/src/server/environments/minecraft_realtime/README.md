@@ -24,18 +24,28 @@ python3 run_controller_mc.py --run-root /path/to/experiment --accept-eula
 ```
 
 Use `--accept-eula` only after accepting the [Minecraft EULA](https://www.minecraft.net/eula).
-`EULA=true` is also accepted. The wrapper prepares the two Minecraft images only
-when missing or from the earlier unprepared format. Normal runs reuse those images
-without invoking Docker build or reinstalling assets. It starts the external runtime,
-runs the ordinary controller, and drains/cleans up its own Minecraft sessions.
-`--skip-build` requires prepared images and is normally unnecessary.
+`EULA=true` is also accepted. Each launch runs `docker build` once per default
+Minecraft image before starting any tasks. Docker reuses cached layers and picks
+up changes to the server, client, or input bridge automatically. A failed build
+stops the launch. The wrapper starts the external runtime, runs the ordinary
+controller, and cleans up its own Minecraft sessions.
 
-Minecraft 1.21.1, PortableMC 5.0.6, Fabric versions, Python client dependencies,
-and image base digests are pinned. Both client assets and server libraries are
-installed in reusable Docker layers during image preparation. These layers are
-before application-source copies, so changes to our observer or control code do
-not redownload the large assets. Each new session copies the prepared files locally
-into fresh volumes; worlds, player state, options, and authentication are separate.
+The server and client use separate Dockerfiles. Editing the Java observer rebuilds
+the server mod. Editing client or bridge code updates the client image. Client
+tests, host code and experiment configuration are outside the images' inputs.
+Set `MC_SERVER_IMAGE` or `MC_CLIENT_IMAGE` to a custom local tag or image ID to
+manage that image yourself. The other default image still builds automatically.
+
+Both images pin their bases by digest and use Minecraft 1.21.1. The server pins
+Fabric and uses a Gradle cache for compilation. The client locks its Python
+dependencies, including PortableMC 5.0.6. Ubuntu packages use the versions
+available when the system package layer is built.
+
+Docker caches Minecraft assets and server libraries before copying runtime code.
+Ordinary code edits reuse those downloads. A cold or cleared cache, or a change
+to an installation step or its inputs, can require downloading artifacts again.
+Each session copies the prepared files locally into fresh volumes. Worlds, player
+state, options, and authentication are separate.
 The client checks a versioned asset marker and skips its installation phase.
 A custom/incomplete client image can still use three bounded installation retries
 before the single game launch; gameplay is never automatically restarted.
@@ -45,18 +55,8 @@ images separately from EnvTraverse's agent/server/proxy images. Minecraft asset
 preparation and reuse require no changes to `src/build_dockers.sh`; the ordinary
 EnvTraverse image build and cleanup behavior stays unchanged.
 
-Rebuild intentionally after changing the graphical client or observer code:
-
-```bash
-python3 run_controller_mc.py --run-root /path/to/new-experiment \
-  --accounts-dir /path/to/accounts --accept-eula --rebuild-images
-```
-
-This rebuilds the two Minecraft images while retaining Docker's dependency/asset
-layers; it does not use `--no-cache` or upgrade pinned versions. Changing a version
-is a deliberate source/lock-file edit. Each runtime resolves its Minecraft image tags to
-immutable IDs once and records the lock in `run_mc/runtime.json`, so rebuilding
-a tag elsewhere cannot change the images used by later tasks in that runtime.
+Each runtime pins its Minecraft images to immutable IDs in `run_mc/runtime.json`.
+All tasks in that runtime use the same images. Start a new runtime to pick up edits.
 Existing `run/` or `run_mc/` outputs are never overwritten; choose a new run root.
 The runtime uses a private offline-mode server, with no published Minecraft port.
 Microsoft account authentication is not configured by this first integration.
@@ -67,10 +67,11 @@ List task IDs and instructions:
 bash src/server/environments/minecraft_realtime/host_runtime/list_tasks.sh
 ```
 
-To run the host service separately:
+The standalone host service also builds automatically. To prepare the images in
+advance, run `bash src/server/environments/minecraft_realtime/host_runtime/setup.sh`.
+Start the service with the following command.
 
 ```bash
-bash src/server/environments/minecraft_realtime/host_runtime/setup.sh
 bash src/server/environments/minecraft_realtime/host_runtime/run.sh \
   --run-root /path/to/experiment --accept-eula --spectator-port 8766
 # In another terminal, after runtime readiness:
@@ -139,8 +140,7 @@ in this shared RAM volume. Without that mount, the host publishes to
 `/home/user/run/agent_run/latest_frame.jpg`. Reopen the file to read each new image;
 concurrent readers see a complete old or new JPEG, including the inventory cursor.
 Spectator images and persistent recordings use the same captured JPEGs in either
-mode. Rebuild an older client once with `--rebuild-images` to enable RAM publication;
-the existing dependency and Minecraft asset layers are reused.
+mode.
 
 Actions return a small `action.json` acknowledgement, not a screenshot. The
 response does not wait for a key hold to finish. State-changing requests must
@@ -204,9 +204,8 @@ Actions plus the seed do not provide deterministic replay of Minecraft.
 
 The server observer records completed ticks from server start to shutdown,
 including ticks before readiness and after the verdict. The log stays private
-and has no effect on the verdict. If you have an older server image, rebuild it once with
-`docker build -t minecraft-realtime-server src/server/environments/minecraft_realtime/game/server`
-from the EnvTraverse source directory, or use the launcher's `--rebuild-images`.
+and has no effect on the verdict. Look for the binary log in
+`run_mc/sessions/<session_id>/telemetry/ticks.bin`.
 
 Run `python3 analysis_scripts/minecraft_realtime/analyze_ticks.py /path/to/experiment`
 to [check all sessions for slowdowns](../../../../analysis_scripts/README.md#check-for-minecraft-slowdowns).
@@ -273,7 +272,8 @@ The unit tests cover action semantics, formal predicates, latched timeout,
 terminal reporting on the next action, atomic publishing, session isolation,
 spectator permissions, and cleanup. The live smoke entry point exercises the unchanged EnvTraverse HTTP server,
 checks frames and held controls across an idle timeout, and verifies that the
-next action returns terminal status. It requires the built images and Flask:
+next action returns terminal status. It requires Flask and builds the default images
+automatically.
 
 ```bash
 bash src/server/environments/minecraft_realtime/host_runtime/smoke.sh \

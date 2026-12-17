@@ -33,8 +33,8 @@ COPY client/install_assets.py /opt/minecraft-realtime/install_assets.py
 USER minecraft
 RUN python /opt/minecraft-realtime/install_assets.py
 
-COPY client/ /app/client/
-COPY bridge/ /app/bridge/
+COPY client/*.py client/openbox.xml /app/client/
+COPY bridge/*.py /app/bridge/
 
 LABEL io.envtraverse.minecraft_realtime.prepared="1"
 EXPOSE 8000

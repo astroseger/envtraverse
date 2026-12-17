@@ -24,7 +24,7 @@ from .protocol import MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, PROTOCOL_VERSION, R
 from .recording import atomic_json
 from .session import Session
 from .settings import Settings
-from .images import pin_images
+from .images import build_images, pin_images
 from .network import RuntimeNetwork
 from .resources import parse_resource_context
 
@@ -323,6 +323,7 @@ def main(argv=None):
         parser.error("Spectator host must be loopback; use an SSH tunnel for remote access")
     if not 0 <= args.spectator_port <= 65535:
         parser.error("spectator-port must be in 0..65535")
+    build_images(os.environ)
     image_lock = pin_images()
     service = RuntimeService(args.run_root,
                              accept_eula=args.accept_eula or os.getenv("EULA", "").lower() == "true")
