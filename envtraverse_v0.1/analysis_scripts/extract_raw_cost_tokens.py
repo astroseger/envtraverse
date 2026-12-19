@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
+import re
 import sys
 from typing import Any
 
@@ -20,6 +21,9 @@ else:
 
 TOKEN_FIELDS = ("input_tokens", "cached_input_tokens", "output_tokens")
 OPENCODE_USAGE_FILENAME = "opencode_usage.json"
+ITER_HEADER = re.compile(r"^\d\d:\d\d:\d\d  ITER +\S+ · ChatGPT · session ")
+ITER_COMPLETION = re.compile(r"^\d\d:\d\d:\d\d  LLM ✓ +")
+ITER_TOKENS = re.compile(r" · tokens (\d+) → (\d+) · (\d+) cached input")
 
 
 def read_opencode_usage_snapshot(path: Path) -> dict[str, int]:
@@ -99,7 +103,7 @@ def read_opencode_usage_snapshot(path: Path) -> dict[str, int]:
 def extract_token_counts(
     log_path: Path, *, readable: Callable[[Path], bool] | None = None,
 ) -> dict[str, int]:
-    """Read current native FreeHand usage, OpenCode snapshots, or stdout counters.
+    """Read native FreeHand usage, OpenCode snapshots, or Iter and Codex log counters.
 
     FreeHand sessions are reread on every call, including during execution.
     Counts cover persisted responses, excluding a request still in progress.
@@ -127,9 +131,26 @@ def extract_token_counts(
     thread_usage: dict[str, dict[str, int] | None] = {}
     step_usage: dict[tuple[str, str], dict[str, int]] = {}
     current_thread_id: str | None = None
+    iter_totals = None
 
     with log_path.open(encoding="utf-8") as log:
         for line_number, raw_line in enumerate(log, start=1):
+            # Iter prints one usage line per response, including retries without
+            # a tool call. Only timestamped events count, never indented tool output.
+            if iter_totals is None and ITER_HEADER.match(raw_line):
+                iter_totals = dict.fromkeys(TOKEN_FIELDS, 0)
+            if iter_totals is not None:
+                if ITER_COMPLETION.match(raw_line) and raw_line.endswith("\n"):
+                    match = ITER_TOKENS.search(raw_line)
+                    if not match:
+                        raise ValueError(f"{log_path}:{line_number}: missing Iter token counts")
+                    inputs, outputs, cached = map(int, match.groups())
+                    if cached > inputs:
+                        raise ValueError(f"{log_path}:{line_number}: invalid Iter cached count")
+                    iter_totals["input_tokens"] += inputs
+                    iter_totals["output_tokens"] += outputs
+                    iter_totals["cached_input_tokens"] += cached
+                continue
             line = raw_line.strip()
             if not line.startswith("{"):
                 continue
@@ -201,6 +222,8 @@ def extract_token_counts(
                     "output_tokens": values["output"] + values["reasoning"],
                 }
 
+    if iter_totals is not None:
+        return iter_totals
     if opencode_detected:
         print(f"Warning: {log_path}: no {OPENCODE_USAGE_FILENAME}; OpenCode stdout usage is root-only and incomplete "
               "(child sessions and other unlogged usage are not included)", file=sys.stderr)

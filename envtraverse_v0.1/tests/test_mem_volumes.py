@@ -41,6 +41,7 @@ class MemVolumeConfigurationTest(unittest.TestCase):
         for target in ("ram", "/", "//", "/ram/../data", "/ram\n", "/ram,readonly", "/ram:other",
                        "/data", "/data/child", "/client", "/observations", "/home/user",
                        "/home/user/run/agent_run", "/home/user/.codex", "/home/user/.freehand",
+                       "/home/user/.config", "/home/user/.config/iter", "/home/user/.config/iter/default.json",
                        "/home/user/.freehand/auth.json", "/dev/shm", "/app"):
             with self.subTest(target=target), self.assertRaisesRegex(RuntimeError, "mem_disk_mounts"):
                 self.parse([{"mount": target, "size": "10mb"}])

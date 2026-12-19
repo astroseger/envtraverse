@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class StandaloneAccountToolsTest(unittest.TestCase):
     def test_vendored_lock_helpers_match_the_controller_contract(self):
         canonical = (ROOT / "src/account_locks.py").read_bytes()
-        for folder in ("codex_accounts", "opencode_chatgpt_accounts", "freehand_chatgpt_accounts"):
+        for folder in ("codex_accounts", "opencode_chatgpt_accounts", "freehand_chatgpt_accounts", "iter_chatgpt_accounts"):
             with self.subTest(folder=folder):
                 self.assertEqual(
                     (ROOT / folder / "account_locks.py").read_bytes(), canonical,
@@ -33,6 +33,7 @@ class StandaloneAccountToolsTest(unittest.TestCase):
                 ("codex_accounts", "portable_codex", ("account_locks.py", "check_account.py")),
                 ("opencode_chatgpt_accounts", "portable_opencode", ("account_locks.py", "account_tools.py")),
                 ("freehand_chatgpt_accounts", "portable_freehand", ("account_locks.py", "account_tools.py")),
+                ("iter_chatgpt_accounts", "portable_iter", ("account_locks.py", "account_tools.py")),
             ):
                 destination = packages / target
                 destination.mkdir()
@@ -50,10 +51,12 @@ sys.path.insert(0, sys.argv[1])
 from portable_codex import account_locks as codex_locks, check_account
 from portable_opencode import account_locks as opencode_locks, account_tools
 from portable_freehand import account_tools as freehand_tools
+from portable_iter import account_tools as iter_tools
 assert check_account.AccountLockError is codex_locks.AccountLockError
 assert not any(name == 'src' or name.startswith('src.') for name in sys.modules)
 assert 'account_locks' not in sys.modules
 assert freehand_tools.DATA_PATH == '/home/user/.freehand'
+assert iter_tools.DATA_PATH == '/home/user/.config/iter'
 account = Path.cwd() / 'synthetic-account'
 account.mkdir()
 with opencode_locks.account_lock(account, kind='opencode'):

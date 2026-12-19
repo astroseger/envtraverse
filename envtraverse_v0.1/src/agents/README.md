@@ -12,7 +12,7 @@ agent connects to the framework.
 
 ## Bundled agents
 
-The bundled agents use Codex, OpenCode, or FreeHand and provide an environment-agnostic client to the LLM.
+The bundled agents use Codex, OpenCode, FreeHand, or Iter and provide an environment-agnostic client to the LLM.
 
 | Agent | Scope |
 | --- | --- |
@@ -22,13 +22,16 @@ The bundled agents use Codex, OpenCode, or FreeHand and provide an environment-a
 | [opencode_agent_v1_08_wstop3](opencode_agent_v1_08_wstop3/) | The same stop/recovery loop using OpenCode |
 | [freehand_agent_v1](freehand_agent_v1/) | The `agent_v1` baseline using FreeHand; stops after one ineffective reminder |
 | [freehand_agent_v1_08_wstop3](freehand_agent_v1_08_wstop3/) | The same stop/recovery loop using FreeHand and native ChatGPT login |
+| [iter_agent_native_v1](iter_agent_native_v1/) | One initial task, native Iter loop, server-controlled shutdown |
 | [test_arc3_agent_v1_02_wstop_wreset](test_arc3_agent_v1_02_wstop_wreset/) | ARC-AGI-3-specific reset management |
 
-The agent controller starts the selected harness, supplies prompts, and resumes it as needed.
+The controller starts the selected harness. Supervised agents can resume it as needed.
 The harness uses its workspace and the client to solve the task. The client saves the
 description, actions, and observations, but does not choose a strategy.
 
-These agents accept the following settings inside `agent_parameters`:
+The [native Iter agent](iter_agent_native_v1/README.md#settings) uses its own
+worker timeout and runs without a supervisor. The other bundled agents accept
+the following settings inside `agent_parameters`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -128,7 +131,7 @@ to provide that location or adapt the integration; see
 
 ## Runners and deliberate isolation
 
-The supplied runners authenticate Codex, OpenCode, and FreeHand through ChatGPT
+The supplied runners authenticate Codex, OpenCode, FreeHand, and Iter through ChatGPT
 accounts, or Codex through an OpenAI API key. An agent using another provider or local inference needs an
 adapted runner, for example to change authentication or expose a GPU or inference
 service. Shared scheduling and container helpers are in

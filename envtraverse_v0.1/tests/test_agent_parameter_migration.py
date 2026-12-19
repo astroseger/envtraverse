@@ -47,6 +47,10 @@ class AgentParameterMigrationTest(unittest.TestCase):
         fh_account = self.directory / "freehand_chatgpt_accounts/test_account"
         fh_account.mkdir(parents=True)
         (fh_account / "auth.json").write_text("{}")
+        iter_account = self.directory / "iter_chatgpt_accounts/test_account"
+        iter_account.mkdir(parents=True)
+        (iter_account / "default.json").touch()
+        (iter_account / "host-id").touch()
 
     def normalize(self, settings):
         backend = controller.select_backend(settings)
@@ -60,6 +64,7 @@ class AgentParameterMigrationTest(unittest.TestCase):
         settings = {
             "backend": backend,
             "agent": {rb.OPENCODE_CHATGPT: "opencode_agent_v1_08_wstop3",
+                      rb.ITER_CHATGPT: "iter_agent_native_v1",
                       rb.FREEHAND_CHATGPT: "freehand_agent_v1_08_wstop3"}.get(backend, "agent_v1_08_wstop3"),
             "environment": "example",
             "games": ["counter"],

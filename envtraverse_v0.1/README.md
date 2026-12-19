@@ -76,7 +76,8 @@ to integrate a new agent.
 
 The shared [run_controller.py](run_controller.py) selects authentication through
 the configuration's `backend`: `codex_chatgpt_accounts`,
-`opencode_chatgpt_accounts`, `freehand_chatgpt_accounts`, or `codex_openai_api_key`. The independent `agent`
+`opencode_chatgpt_accounts`, `freehand_chatgpt_accounts`,
+[`iter_chatgpt_accounts`](src/agents/iter_agent_native_v1/README.md), or `codex_openai_api_key`. The independent `agent`
 field selects the agent implementation.
 
 Start with an example from [run_config_examples/](run_config_examples/).

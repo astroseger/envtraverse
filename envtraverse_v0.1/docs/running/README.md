@@ -11,7 +11,7 @@ directory, `envtraverse_v0.1/`.
 
 - Linux with Docker available to your user.
 - Python 3.11+ and PyYAML on the host.
-- A ChatGPT account for Codex, OpenCode, or FreeHand, or an OpenAI API key for Codex.
+- A ChatGPT account for Codex, OpenCode, FreeHand, or Iter, or an OpenAI API key for Codex.
 - Any credentials required by the environment, such as `ARC_API_KEY`.
 - For Terminal-Bench: Python 3.12+, Git, and Docker Compose v2.
 
@@ -34,6 +34,7 @@ that matches the credentials you want to use:
 | `codex_chatgpt_accounts` | ChatGPT accounts in `codex_accounts/` | Codex | One per account |
 | `opencode_chatgpt_accounts` | ChatGPT accounts in `opencode_chatgpt_accounts/` | OpenCode | One per account |
 | `freehand_chatgpt_accounts` | ChatGPT accounts in `freehand_chatgpt_accounts/` | FreeHand | One per account |
+| `iter_chatgpt_accounts` | ChatGPT accounts in `iter_chatgpt_accounts/` | Iter | One per account |
 | `codex_openai_api_key` | `OPENAI_API_KEY` in your shell | Codex | All configured games, or a `max_parallel_games` limit |
 
 Account directories are under your [experiment directory](#choose-a-run-root)
@@ -41,7 +42,8 @@ unless you select another location with `--accounts-dir`. Omitting `backend`
 selects `codex_chatgpt_accounts`.
 
 Follow the Codex example below, the [OpenCode instructions](#run-with-opencode-chatgpt),
-the [FreeHand instructions](#run-with-freehand-chatgpt), or the [API-key instructions](#run-with-an-api-key).
+the [FreeHand instructions](#run-with-freehand-chatgpt), the [Iter instructions](#run-with-iter-chatgpt),
+or the [API-key instructions](#run-with-an-api-key).
 
 Each setup example describes a separate experiment. After copying a new example,
 apply your account and model settings to the new file; it does not inherit edits
@@ -155,6 +157,22 @@ See the [FreeHand account guide](../../freehand_chatgpt_accounts/README.md) for 
 and remote access, and the [agent guide](../../src/agents/freehand_agent_v1_08_wstop3/README.md)
 for settings, logging, recovery, and token extraction.
 
+## Run with Iter ChatGPT
+
+Start with the [Iter counter example](../../run_config_examples/run_config_iter.yaml).
+Choose an unused run root to keep the results separate from existing experiments.
+
+```bash
+./iter_chatgpt_accounts/prepare_account.sh iter_chatgpt_accounts/account01
+python3 run_controller.py --run-config run_config_examples/run_config_iter.yaml \
+  --run-root /path/to/experiment --accounts-dir "$PWD/iter_chatgpt_accounts"
+```
+
+The [account guide](../../iter_chatgpt_accounts/README.md) explains how to reuse
+an existing Iter login. The [native agent](../../src/agents/iter_agent_native_v1/README.md)
+receives one initial task and controls its own loop. Its `dynamic_timeout` setting
+limits each tool worker. Use the server timers below to end the run.
+
 ## Run with an API key
 
 API-key runs may be **substantially** more expensive than runs backed by
@@ -211,7 +229,10 @@ If you are reusing a configuration written for an earlier version, see
 
 ## Server shutdown timers
 
-Optional top-level settings accept positive finite seconds; omit or use `null` to disable:
+These top-level settings accept positive finite seconds. Set either to `null`
+to disable it. For `iter_agent_native_v1`, omitted values default to 7200 seconds
+of inactivity and 10 seconds of terminal grace because Iter runs continuously.
+For other agents, omitted timers are disabled.
 
 - `server_inactivity_timeout_seconds`: idle budget from server readiness, renewed
   after successful initialization/actions. Reads and rejected requests do not renew it.
@@ -252,6 +273,7 @@ where you start the controller. Use `--run-root` to choose another location.
 | `codex_accounts/<account>/` | Codex ChatGPT account data |
 | `opencode_chatgpt_accounts/<account>/` | OpenCode ChatGPT account data |
 | `freehand_chatgpt_accounts/<account>/` | FreeHand ChatGPT account data |
+| `iter_chatgpt_accounts/<account>/` | Iter ChatGPT profile and host ID |
 | `run/` | Workspaces, observations, logs, and `docker_images.json` |
 | `run_tb/` | Terminal-Bench runtime socket, logs, and private results |
 
@@ -266,9 +288,8 @@ python3 run_controller.py \
   --accounts-dir "$PWD/codex_accounts"
 ```
 
-The copied configuration must list the accounts you prepared. For an OpenCode
-configuration, use `--accounts-dir "$PWD/opencode_chatgpt_accounts"` instead;
-for FreeHand use `--accounts-dir "$PWD/freehand_chatgpt_accounts"`.
+The copied configuration must list the accounts you prepared. Set `--accounts-dir`
+to the matching folder for OpenCode, FreeHand, or Iter.
 `--accounts-dir` uses credentials in their existing location; you do not need to
 copy account folders.
 
@@ -317,6 +338,7 @@ supports your backend. These are the main choices:
 | OpenCode stop after repeated inactivity | `opencode_agent_v1_08_wstop3` | `opencode_chatgpt_accounts` | All bundled environments |
 | [FreeHand baseline](../../src/agents/freehand_agent_v1/README.md) | `freehand_agent_v1` | `freehand_chatgpt_accounts` | All bundled environments |
 | [FreeHand stop after repeated inactivity](../../src/agents/freehand_agent_v1_08_wstop3/README.md) | `freehand_agent_v1_08_wstop3` | `freehand_chatgpt_accounts` | All bundled environments |
+| [Native Iter](../../src/agents/iter_agent_native_v1/README.md) | `iter_agent_native_v1` | `iter_chatgpt_accounts` | Environment-agnostic |
 | Codex Controlled_RESET | `test_arc3_agent_v1_02_wstop_wreset` | `codex_chatgpt_accounts`, `codex_openai_api_key` | ARC-AGI-3 adapters that emit `metadata.txt` |
 
 For a Codex backend, set `agent: agent_v1_01_wstop` to run Stop-and-report with
@@ -491,8 +513,8 @@ remaining tasks. For Codex, prepare another account directory:
 ./codex_accounts/prepare_account.sh codex_accounts/codex02
 ```
 
-Then set `accounts: [codex01, codex02]`. For OpenCode or FreeHand, use the matching
-account tools and names from `opencode_chatgpt_accounts/` or `freehand_chatgpt_accounts/`. Each directory
+Then set `accounts: [codex01, codex02]`. For OpenCode, FreeHand, or Iter, use the matching
+account tools and names from the corresponding backend directory. Each directory
 is authenticated separately; directories using the same subscription share its
 usage limits.
 
@@ -521,6 +543,7 @@ All paths below are relative to the selected run root:
 | `run/runner.log` | Task mapping, scheduling, and container launch log |
 | `run/<alias>/run/` | Agent code, logs, and writable `agent_run/` workspace |
 | `run/<alias>/run/freehand_sessions/`, `freehand_trace/` | FreeHand's native per-game history and traces |
+| `run/<alias>/run/agent_run/experience.json`, `run/<alias>/run/messages.jsonl` | Iter's rolling history and outgoing messages |
 | `run/raw_cost_tokens.json` | Token totals from the analysis extractor |
 | `run/<alias>/client/` | Client configuration and saved session state |
 | `run/<alias>/observations/` | Environment description, actions, and observation files |
@@ -556,6 +579,10 @@ Use an exact version for reproducible runs.
 `freehand_agent_v1` and `freehand_agent_v1_08_wstop3` accept `FREEHAND_VERSION` (default: `0.1.5` from
 PyPI). Keep it aligned with the account tools.
 
+`iter_agent_native_v1` accepts `ITER_COMMIT`, a full Git commit hash on the
+[subscription branch](https://github.com/astroseger/iter/tree/chatgpt-subscription).
+The default matches the standalone Iter account image.
+
 Names must match `ARG` declarations in the selected Dockerfile and values must be
 strings; quote numeric values in YAML. `USER_ID` and `GROUP_ID` are managed by the
 runner and cannot be overridden. Invalid settings fail before images are built.
@@ -586,7 +613,7 @@ For example, replace a top-level `model: ...` with `model: ...` inside
 settings are rejected even when their values match. You can move different
 settings separately while updating a Codex ChatGPT configuration.
 
-This compatibility applies only to Codex ChatGPT. OpenCode, FreeHand, and API-key
+This compatibility applies only to Codex ChatGPT. OpenCode, FreeHand, Iter, and API-key
 configurations require `agent_parameters` directly. All ChatGPT backends use
 `accounts`; the old names `codex_accounts` and `opencode_accounts` are rejected
-for OpenCode, FreeHand, and API-key configurations.
+for OpenCode, FreeHand, Iter, and API-key configurations.

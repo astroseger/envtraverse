@@ -48,6 +48,10 @@ during active runs. Totals cover persisted responses without double-counting
 resumes; in-flight requests and incomplete trailing records are excluded. Keep
 these directories when archiving; no intermediate usage snapshot is used.
 
+Iter uses the timestamped `LLM ✓` records in `<alias>/run/agent.log`. Each
+completed response contributes its input, cached input and output counts.
+The controller's account check runs separately and is excluded.
+
 Both extractors replace their generated JSON on a successful rerun. They use
 the Python standard library and work across environments.
 

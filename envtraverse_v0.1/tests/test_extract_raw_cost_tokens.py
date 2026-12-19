@@ -48,6 +48,21 @@ class ExtractRawCostTokensTest(unittest.TestCase):
         path.write_text("".join((event if isinstance(event, str) else json.dumps(event)) + "\n" for event in events), encoding="utf-8")
         return path
 
+    def test_iter_counts_each_native_response_and_ignores_tool_content(self) -> None:
+        header = "22:00:01  ITER      gpt-6.1-sol · ChatGPT · session 0000aaaa · 0 messages"
+        line = "22:00:01  LLM ✓     0.1s · tokens 321 → 12 · 100 cached input · 1 tool call(s)"
+        path = self.agent_log("alias", header, line, "                      " + line,
+                              '                      {"type":"thread.started","thread_id":"text"}',
+                              line.replace("1 tool", "0 tool"))
+        with path.open("a") as log:
+            log.write(line[:40])
+        self.assertEqual(extract_token_counts(path), {
+            "input_tokens": 642, "cached_input_tokens": 200, "output_tokens": 24,
+        })
+        self.agent_log("alias", header, line.replace("100 cached", "400 cached"))
+        with self.assertRaisesRegex(ValueError, "invalid Iter cached"):
+            extract_token_counts(path)
+
     def test_latest_counts_per_thread_are_summed_without_double_counting_resumes(self) -> None:
         path = self.agent_log(
             "alias", "2026-09-09 INFO starting agent", thread("first"),
