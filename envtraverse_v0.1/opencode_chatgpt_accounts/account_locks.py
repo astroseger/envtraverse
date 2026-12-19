@@ -1,7 +1,6 @@
 """Shared advisory account locks and checks for surviving Docker account users.
 
-The standalone codex_accounts, opencode_chatgpt_accounts and
-freehand_chatgpt_accounts folders bundle identical copies. Update them together.
+The standalone account tool folders bundle identical copies. Update them together.
 """
 from __future__ import annotations
 
@@ -16,6 +15,9 @@ import subprocess
 import sys
 
 
+ACCOUNT_KINDS = ("codex", "opencode", "freehand", "iter")
+
+
 class AccountLockError(RuntimeError):
     pass
 
@@ -23,7 +25,7 @@ class AccountLockError(RuntimeError):
 @contextmanager
 def account_lock(account: Path, *, kind: str, inherited_fd: int | None = None):
     """Hold a sibling flock; borrowing a descriptor never unlocks or closes it."""
-    if kind not in {"codex", "opencode", "freehand"}:
+    if kind not in ACCOUNT_KINDS:
         raise AccountLockError(f"Unsupported account lock kind: {kind!r}")
     account = Path(account).expanduser()
     if account.is_symlink():
@@ -140,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     """Acquire a shell-owned FD so its lock lasts until the calling shell exits."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("account", type=Path)
-    parser.add_argument("--kind", required=True, choices=("codex", "opencode", "freehand"))
+    parser.add_argument("--kind", required=True, choices=ACCOUNT_KINDS)
     parser.add_argument("--lock-fd", required=True, type=int)
     args = parser.parse_args(argv)
     try:

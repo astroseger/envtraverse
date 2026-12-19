@@ -1,0 +1,10 @@
+# Exclude account directories and sibling locks.
+/*
+!/.gitignore
+!/Dockerfile
+!/build_docker.sh
+!/prepare_account.sh
+!/check_account.sh
+!/account_tools.py
+!/account_locks.py
+!/README.md
