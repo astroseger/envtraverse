@@ -65,6 +65,7 @@ def prepare_run(
         ],
         environment={
             "LLM_PROVIDER": "chatgpt", "LLM_MODEL": model, "REASONING_EFFORT": effort,
+            "TOOL_CHOICE": "required",
             "DYNAMIC_TIMEOUT": str(dynamic_timeout), "INIT_WAIT": "0",
         },
     )

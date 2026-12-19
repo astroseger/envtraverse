@@ -53,6 +53,8 @@ class IterNativeIntegrationTest(unittest.TestCase):
         self.assertEqual(first["model"], "demo")
         self.assertEqual(first["reasoning"], {"effort": "high"})
         for body in (first, second):
+            self.assertEqual(body["tool_choice"], "required")
+            self.assertTrue(body["tools"])
             tasks = [m["content"] for m in body["input"] if m.get("role") == "user" and extra in m["content"]]
             self.assertEqual(len(tasks), 1)
             self.assertIn("[user]", tasks[0])

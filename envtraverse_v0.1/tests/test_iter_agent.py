@@ -33,6 +33,7 @@ class NativeIterTest(unittest.TestCase):
         self.assertEqual(launch.command, ["python3", "start.py", "alias"])
         self.assertEqual(launch.environment, {
             "LLM_PROVIDER": "chatgpt", "LLM_MODEL": "gpt-6.1-sol", "REASONING_EFFORT": "high",
+            "TOOL_CHOICE": "required",
             "DYNAMIC_TIMEOUT": "300.0", "INIT_WAIT": "0",
         })
         self.assertEqual([(m.source.name, m.target, m.read_only) for m in launch.mounts], [

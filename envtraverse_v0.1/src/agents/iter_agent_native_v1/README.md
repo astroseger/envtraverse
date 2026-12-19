@@ -36,10 +36,11 @@ request before running games. Both checks and games consume ChatGPT plan usage.
    one multiline user message containing the instructions and initial client
    output. Iter's own `prompt.txt`, tool loop, context management, memory and
    self-programming behavior remain active. The channel logs outbound messages.
+   The controller sets `TOOL_CHOICE=required` for each game, so Iter requests
+   at least one tool call per turn. A `send` or `nop` call also counts.
 4. The server and shared controller stop the container. There is no agent
    supervisor, recovery loop, continuation prompt or stuck reminder.
-   Both `send` and `nop` retain their native behavior. Iter can choose new work
-   after `nop` and spend tokens until shutdown.
+   Iter can choose new work after `nop` and spend tokens until shutdown.
 
 ### Settings
 

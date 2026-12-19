@@ -78,6 +78,7 @@ class IterBackendTest(unittest.TestCase):
         self.assertIn("ITER_CHATGPT_HOME=/home/user/.config/iter", command)
         self.assertIn("ITER_CHATGPT_PROFILE=default", command)
         self.assertIn("LLM_PROVIDER=chatgpt", command)
+        self.assertIn("TOOL_CHOICE=required", command)
         self.assertNotIn("synthetic-token", " ".join(command))
         self.assertNotIn("OPENAI_API_KEY", " ".join(command))
 
