@@ -1,0 +1,21 @@
+backend: iter_chatgpt_accounts
+agent: iter_agent_native_v1
+accounts: [account01]
+
+agent_parameters:
+  model: gpt-6.1-sol
+  reasoning_effort: high
+  dynamic_timeout: 300
+  # To explicitly invite Iter to extend itself, uncomment these lines.
+  # additional_prompt_text: |
+  #   Please create new tools, memory mechanisms or context transformations
+  #   whenever they will help you solve this task.
+
+# Iter keeps running after send and nop. The server controls shutdown.
+server_terminal_grace_seconds: 10
+server_inactivity_timeout_seconds: 7200
+
+environment: example
+environment_parameters:
+  target: 3
+games: [counter]

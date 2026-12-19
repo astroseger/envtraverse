@@ -35,6 +35,7 @@ ENVIRONMENTS_DIR = ROOT / "src" / "server" / "environments"
 CODEX_ACCOUNT_SCRIPTS_DIR = ROOT / "codex_accounts"
 OPENCODE_ACCOUNT_SCRIPTS_DIR = ROOT / "opencode_chatgpt_accounts"
 FREEHAND_ACCOUNT_SCRIPTS_DIR = ROOT / "freehand_chatgpt_accounts"
+ITER_ACCOUNT_SCRIPTS_DIR = ROOT / "iter_chatgpt_accounts"
 BUILD_DOCKERS_SCRIPT = ROOT / "src" / "build_dockers.sh"
 
 SERVER_PORT = 8879
@@ -69,6 +70,7 @@ class RunPaths:
         directory = {
             "opencode_chatgpt_accounts": "opencode_chatgpt_accounts",
             "freehand_chatgpt_accounts": "freehand_chatgpt_accounts",
+            "iter_chatgpt_accounts": "iter_chatgpt_accounts",
         }.get(self.backend, "codex_accounts")
         return self.root / directory
 

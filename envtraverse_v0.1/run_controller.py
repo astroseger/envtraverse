@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run experiments with a selected Codex, OpenCode, or FreeHand authentication backend."""
+"""Run experiments with a Codex, OpenCode, FreeHand, or Iter authentication backend."""
 from __future__ import annotations
 
 import argparse
@@ -106,10 +106,16 @@ def parse_run_config(path: Path, *, paths: rf.RunPaths | None = None) -> RunConf
         raise RuntimeError(f"agent_parameters.codex_account_fast_service_tier in {path} must be a boolean")
     games = rf.parse_string_list(loaded, "games", path)
     rf.validate_unique_games(games)
+    agent = rf.parse_agent_name(loaded, path)
+    if agent == "iter_agent_native_v1":
+        # Iter runs continuously after completing a task. The server ends its
+        # container via the scheduler. Explicit null still disables either timer.
+        loaded.setdefault("server_inactivity_timeout_seconds", 7200.0)
+        loaded.setdefault("server_terminal_grace_seconds", 10.0)
     config = RunConfig(
         games=games,
         environment=rf.parse_environment_config(loaded, path, paths=paths),
-        agent=rf.parse_agent_name(loaded, path),
+        agent=agent,
         parsed_run_config=loaded,
         backend=backend,
         accounts=parse_accounts(loaded, backend, path),
@@ -194,7 +200,7 @@ def run_scheduler(config: RunConfig, container_names: rf.ContainerNames,
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run games with Codex, OpenCode, or FreeHand ChatGPT accounts, or Codex API-key authentication.")
+    parser = argparse.ArgumentParser(description="Run games with Codex, OpenCode, FreeHand, or Iter ChatGPT accounts, or Codex API-key authentication.")
     rf.add_run_path_arguments(parser)
     return parser.parse_args(argv)
 

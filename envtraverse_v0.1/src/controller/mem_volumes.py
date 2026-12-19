@@ -16,7 +16,7 @@ RESOURCE_ENVIRONMENT_VARIABLE = "ENVTRAVERSE_RESOURCES"
 # Existing framework mounts and authentication directories must remain visible.
 RESERVED_MOUNTS = ("/data", "/observations", "/client", "/home/user/run",
                    "/home/user/.codex", "/home/user/.local/share/opencode",
-                   "/home/user/.freehand",
+                   "/home/user/.freehand", "/home/user/.config/iter",
                    "/proc", "/sys", "/dev", "/app")
 CLEANUP_TIMEOUT_SECONDS = 120.0
 

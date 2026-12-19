@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from src.controller import run_funs as rf
 from src.account_locks import account_lock, ensure_account_not_in_use
+from iter_chatgpt_accounts import account_tools as iter_accounts
 from opencode_chatgpt_accounts import account_tools
 from src.controller.opencode_usage import collect_account_usage
 
@@ -23,14 +24,16 @@ if TYPE_CHECKING:
 CODEX_CHATGPT = "codex_chatgpt_accounts"
 OPENCODE_CHATGPT = "opencode_chatgpt_accounts"
 FREEHAND_CHATGPT = "freehand_chatgpt_accounts"
+ITER_CHATGPT = "iter_chatgpt_accounts"
 CODEX_API_KEY = "codex_openai_api_key"
-BACKENDS = frozenset({CODEX_CHATGPT, OPENCODE_CHATGPT, FREEHAND_CHATGPT, CODEX_API_KEY})
+BACKENDS = frozenset({CODEX_CHATGPT, OPENCODE_CHATGPT, FREEHAND_CHATGPT, ITER_CHATGPT, CODEX_API_KEY})
 CHECK_CODEX_ACCOUNT_SCRIPT = rf.CODEX_ACCOUNT_SCRIPTS_DIR / "check_account.sh"
 CLEAN_CODEX_ACCOUNT_SCRIPT = rf.CODEX_ACCOUNT_SCRIPTS_DIR / "clean_account.sh"
 CHECK_CODEX_API_KEY_SCRIPT = rf.CODEX_ACCOUNT_SCRIPTS_DIR / "check_codex_with_api_key.sh"
 CLEAN_OPENCODE_ACCOUNT_SCRIPT = rf.OPENCODE_ACCOUNT_SCRIPTS_DIR / "clean_account.sh"
 CHECK_FREEHAND_ACCOUNT_SCRIPT = rf.FREEHAND_ACCOUNT_SCRIPTS_DIR / "check_account.sh"
 CLEAN_FREEHAND_ACCOUNT_SCRIPT = rf.FREEHAND_ACCOUNT_SCRIPTS_DIR / "clean_account.sh"
+CHECK_ITER_ACCOUNT_SCRIPT = rf.ITER_ACCOUNT_SCRIPTS_DIR / "check_account.sh"
 
 API_KEY_WARNING = """\
 Running with API keys is very expensive. The used version of codex have a picularity that with API key the percentage of input token wich hit the cache is very low (in my test run which cost me 300$ it was <20%), when you run it via ChatGPT PRO subsciption this percentage is much higher >95%.
@@ -249,9 +252,9 @@ class RunBackend:
         self.account_locks: dict[str, int] = {}
 
     def validate(self) -> None:
-        family = next((name for name in ("opencode", "freehand")
+        family = next((name for name in ("opencode", "freehand", "iter")
                        if self.config.agent.startswith(name + "_")), "codex")
-        expected = {OPENCODE_CHATGPT: "opencode", FREEHAND_CHATGPT: "freehand"}.get(self.config.backend, "codex")
+        expected = self.account_kind or "codex"
         if family != expected:
             raise RuntimeError(f"agent {self.config.agent} is incompatible with backend {self.config.backend}")
         if self.account_kind is not None:
@@ -410,6 +413,40 @@ class FreeHandChatGPTBackend(RunBackend):
                 "-e", "FREEHAND_HOME=/home/user/.freehand"]
 
 
+class IterChatGPTBackend(RunBackend):
+    """Iter keeps only credentials in this mount. History lives in each game's workspace."""
+    account_kind = "iter"
+
+    def validate(self) -> None:
+        super().validate()
+        parameters = self.config.agent_parameters
+        try:
+            iter_accounts.validate_model_settings(parameters.get("model"), parameters.get("reasoning_effort"))
+        except ValueError as exc:
+            raise RuntimeError(str(exc)) from None
+        for account in self.config.accounts:
+            iter_accounts.validate_account_directory(self.config.paths.accounts_dir / account)
+
+    def preflight(self, image: str) -> None:
+        for account in self.config.accounts:
+            fd = self.account_locks[account]
+            run_reserved_live_command([
+                "bash", str(CHECK_ITER_ACCOUNT_SCRIPT), str(self.config.paths.accounts_dir / account),
+                "--lock-fd", str(fd), "--image", image,
+                "--model", str(self.config.agent_parameters["model"]),
+                "--effort", str(self.config.agent_parameters["reasoning_effort"]),
+            ], fd)
+            rf.log_info("Iter account check passed: %s", account)
+
+    def prepare_game(self, slot: str, alias: str, game: str, container_name: str, image: str) -> None:
+        # A previous game had a writable mount. Refuse to carry unexpected
+        # files or symlinks into the next game without deleting account data.
+        iter_accounts.validate_account_directory(self.config.paths.accounts_dir / slot)
+
+    def authentication_args(self, slot: str) -> list[str]:
+        return ["--init", *iter_accounts.account_args(self.config.paths.accounts_dir / slot)]
+
+
 class CodexAPIKeyBackend(RunBackend):
     log_command = False
 
@@ -436,7 +473,7 @@ class CodexAPIKeyBackend(RunBackend):
 
 def create_backend(config: RunConfig) -> RunBackend:
     backend = {CODEX_CHATGPT: CodexChatGPTBackend, OPENCODE_CHATGPT: OpenCodeChatGPTBackend,
-               FREEHAND_CHATGPT: FreeHandChatGPTBackend,
+               FREEHAND_CHATGPT: FreeHandChatGPTBackend, ITER_CHATGPT: IterChatGPTBackend,
                CODEX_API_KEY: CodexAPIKeyBackend}[config.backend](config)
     return backend
 
