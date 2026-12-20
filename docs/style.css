@@ -189,17 +189,16 @@ nav { gap: clamp(1.3rem, 3.1vw, 3rem); font-size: .98rem; font-weight: 520; }
 .catalog section:target h2 { color: var(--link); }
 .catalog ul { margin-top: 1.5rem; }
 .catalog li { padding-block: 1.25rem; border-top: 1px solid var(--line); }
-.catalog li a, figcaption a {
-  display: inline-block;
+.catalog li a, figcaption a, .protocol p a {
   font-weight: 530;
-  font-size: .95rem;
   color: var(--link);
   text-decoration: underline;
   text-decoration-color: #dabeb3;
   text-underline-offset: .21em;
 }
+.catalog li a, figcaption a { display: inline-block; font-size: .95rem; }
 .catalog li a { margin: .32rem 1rem 0 0; }
-.catalog li a:hover, figcaption a:hover { text-decoration-color: currentColor; }
+.catalog li a:hover, figcaption a:hover, .protocol p a:hover { text-decoration-color: currentColor; }
 footer { gap: 1.5rem; padding-block: 2rem; font-size: .9rem; }
 footer span { color: var(--ink); margin-right: auto; gap: .55rem; font-weight: 640; }
 
