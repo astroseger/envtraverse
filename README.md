@@ -1,7 +1,8 @@
 # EnvTraverse
 
-This repository is the project page for our experiments with environment-agnostic
-agents using our experimental framework, EnvTraverse.
+EnvTraverse is an experimental framework for evaluating environment-agnostic
+agents. The [project site](https://astroseger.github.io/envtraverse/) introduces the framework, its agents
+and environments, and the experiments below.
 
 ## Framework
 
@@ -16,9 +17,8 @@ See the [framework README](envtraverse_v0.1/README.md) for setup and usage.
 
 - **[Improving Environment-Agnostic Coding Agents: The Role of Scaffolding](https://arxiv.org/abs/2610.22289)** —
   [supporting materials](papers/paper03/README.md)
-- **Can Environment-Agnostic Agents Solve ARC-AGI-3 from Warped and Noisy Images?** —
-  [supporting materials](papers/paper04/README.md) (arXiv link coming soon,
-  [temporary Google Drive link](https://drive.google.com/file/d/1kD4KvfYtYykf_auaQtKzwN4SK8R-CntV/view?usp=sharing))
+- **[Can Environment-Agnostic Agents Solve ARC-AGI-3 from Warped and Noisy Images?](https://www.researchsquare.com/article/rs-11658804/v1)** —
+  [supporting materials](papers/paper04/README.md)
 
 ## Citation
 
