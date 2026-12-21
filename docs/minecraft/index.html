@@ -78,7 +78,8 @@
 
       <section class="fights" id="fights">
         <h2>How the agent fought</h2>
-        <p>The agent started with no Minecraft-specific code and had no internet access. It could observe the game only through the screen. It wrote programs to react quickly and built structures that made fast reactions less necessary.</p>
+        <p>The agent started with no Minecraft-specific code and had no internet access. Its only view of the game was the screen. The agent and its programs chose how often to read the latest frame and when to act.</p>
+        <p>Minecraft kept running while the model thought. The agent wrote programs to react quickly and built structures that made fast reactions less necessary.</p>
         <div class="cases">
           <div>
             <a href="./combat/#ghast">
@@ -105,24 +106,6 @@
         <a class="text-link" href="./combat/">Read the combat analysis <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
       </section>
 
-      <section id="setup">
-        <h2>How the experiment worked</h2>
-        <div class="steps">
-          <div>
-            <h3>One goal per attempt</h3>
-            <p>Each attempt began empty-handed on a fresh copy of the same Minecraft Survival map. We used Normal difficulty, allowed respawns and gave the agent up to five real days.</p>
-          </div>
-          <div>
-            <h3>The agent decides when to look</h3>
-            <p>EnvTraverse continually updates an image of the screen. The agent and its programs choose when to read it and send keyboard and mouse inputs. Minecraft keeps running while the model thinks.</p>
-          </div>
-          <div>
-            <h3>The server checks the result</h3>
-            <p>A separate evaluator checks whether the player crafted the item or received credit for the kill. It reads the game’s internal state, which the agent can’t access.</p>
-          </div>
-        </div>
-      </section>
-
       <section class="highlight" id="comparison">
         <h2>Are language models getting better at operating in real time?</h2>
         <div>
@@ -141,6 +124,7 @@
           <a class="text-link" href="runs.csv" download>All 33 attempts (CSV) <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
         </div>
         <div>
+          <p class="conditions">The agent started each attempt empty-handed on a fresh copy of the same Survival map. It had up to five real days to reach one goal. We used Normal difficulty and allowed respawns.</p>
           <div class="cutoffs" role="group" aria-label="Show goals reached within this many hours" hidden>
             <button value="1" aria-pressed="false">1h</button>
             <button value="10" aria-pressed="false">10h</button>
@@ -188,6 +172,7 @@
             <p>Earlier models wrote controllers too, including in runs that timed out. We still need to test how much the differences come from combat, navigation, preparation or recovery after death. These results cover one map and a small number of attempts.</p>
             <p>We used Minecraft Java Edition 1.21.1, seed 123456, at 960 × 540 pixels. The render cap was 20 fps, with a target capture rate of 30 fps. The server archived one frame per second. The video uses the more frequent images the agent saved during run <code>24859814</code>, preserving their recorded timing.</p>
             <p>We ran the EnvTraverse <a href="../scaffolding/">stop-and-report</a> Codex agent with maximum reasoning effort. The first batches for GPT-6 and GPT-6.2 used Codex 0.170.0. The remaining runs used 0.177.4. The agent had no in-game debug screen, game commands or internet access.</p>
+            <p>A separate evaluator on the server checked whether the player crafted the requested item or received credit for the kill. It read the game’s internal state, which the agent could not access.</p>
             <p>Our <a href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/analysis_scripts/minecraft_realtime/analysis_v1.py">analysis script</a> reads the server’s verdicts. Times are elapsed seconds from the start of play. Deaths, actions and kills cover the recorded session. The CSV reports weighted token costs in millions.</p>
             <p>The time selector shows observed progress during five-day attempts. An agent told it had less time might choose another strategy. These runs cannot isolate the effect of the model version or show how the same approach would work on a physical robot.</p>
           </details>
