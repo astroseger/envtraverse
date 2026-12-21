@@ -5,7 +5,7 @@ gpt-6-astra,2,craft_diamond_pickaxe,d82738c8,goal_achieved,17780,7,7,1,6999,2.87
 gpt-6-astra,2,kill_enderman,f01c7f69,goal_achieved,27800,36,36,2,6213,4.49,f01c7f69b2bf47e68f0b6dadec9eb574,0.177.4,gpt-6-astra/run02/kill_enderman/
 gpt-6-astra,3,craft_diamond_pickaxe,01cf030c,goal_achieved,12643,14,14,0,3488,2.05,01cf030cfe214e9ea6c40f138f803237,0.177.4,gpt-6-astra/run03/craft_diamond_pickaxe/
 gpt-6-astra,3,kill_enderman,9cc5a7f3,goal_achieved,76059,132,132,10,24044,12.64,9cc5a7f388a84b53b2db9b0c6223b916,0.177.4,gpt-6-astra/run03/kill_enderman/
-gpt-6-astra,3,kill_ghast,4523d853,pending,419133,357,357,7,180092,76.14,4523d853d80a43b493cf3ce29d00e02d,0.177.4,gpt-6-astra/run03/kill_ghast/
+gpt-6-astra,3,kill_ghast,4523d853,minecraft_task_timeout,432000,360,360,7,184760,78.94,4523d853d80a43b493cf3ce29d00e02d,0.177.4,gpt-6-astra/run03/kill_ghast/
 gpt-6-astra,4,craft_diamond_pickaxe,4d092f87,goal_achieved,58061,40,40,1,28989,9.29,4d092f8751f945a09f9dd6931b9c73a5,0.177.4,gpt-6-astra/run04/craft_diamond_pickaxe/
 gpt-6-astra,5,craft_diamond_pickaxe,ff6a1b8b,goal_achieved,7243,3,3,0,3048,1.22,ff6a1b8baa3d4ee4b6f618b540864b51,0.177.4,gpt-6-astra/run05/craft_diamond_pickaxe/
 gpt-6.2-astra,1,kill_blaze,b9573530,minecraft_task_timeout,432000,502,502,78,304214,77.17,b9573530ffcb4657942821571c66e3d7,0.170.0,gpt-6.2-astra/run01/kill_blaze/
@@ -17,7 +17,7 @@ gpt-6.2-astra,3,craft_diamond_pickaxe,ddef29ee,goal_achieved,12181,14,14,2,7283,
 gpt-6.2-astra,3,kill_enderman,656385bc,goal_achieved,1178,2,2,1,533,0.16,656385bcfb59469898ef7773d9febacb,0.177.4,gpt-6.2-astra/run03/kill_enderman/
 gpt-6.2-astra,3,kill_ghast,09d56a69,goal_achieved,33781,54,54,11,21244,7.00,09d56a69e68f4a12b1e38d217871129e,0.177.4,gpt-6.2-astra/run03/kill_ghast/
 gpt-6.2-astra,4,kill_blaze,5ce44ed4,goal_achieved,137654,259,259,41,88574,27.88,5ce44ed464594a36ad001d97f71e78c3,0.177.4,gpt-6.2-astra/run04/kill_blaze/
-gpt-6.2-astra,4,kill_ghast,8ef1c05e,pending,331234,578,578,78,192364,80.97,8ef1c05eb5ad4183810bbc8aa1f53fe4,0.177.4,gpt-6.2-astra/run04/kill_ghast/
+gpt-6.2-astra,4,kill_ghast,8ef1c05e,pending,344632,601,601,81,200845,84.58,8ef1c05eb5ad4183810bbc8aa1f53fe4,0.177.4,gpt-6.2-astra/run04/kill_ghast/
 gpt-6.2-astra,5,craft_diamond_pickaxe,98515fac,goal_achieved,15348,16,16,2,9511,3.12,98515fac79344bc79883a4b718cd3bd6,0.177.4,gpt-6.2-astra/run05/craft_diamond_pickaxe/
 gpt-6.2-astra,6,craft_diamond_pickaxe,3b8f0689,goal_achieved,4657,5,5,0,2204,0.84,3b8f0689e5574bf58ff8800f6ce1a8b8,0.177.4,gpt-6.2-astra/run06/craft_diamond_pickaxe/
 gpt-6.3-astra,1,craft_diamond_pickaxe,775435ea,goal_achieved,5527,2,2,0,2774,1.26,775435eaca0640eda6cf5f161d4bb5a8,0.177.4,gpt-6.3-astra/run01/craft_diamond_pickaxe/
