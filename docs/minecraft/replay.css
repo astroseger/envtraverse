@@ -1,0 +1,30 @@
+.movie { position: relative; border-radius: .8rem; overflow: hidden; background: #2a0d0a; }
+.movie video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; }
+.play {
+  position: absolute;
+  inset: 0;
+  padding: 1rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.play span {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: .5rem;
+  font: 600 .92rem/1.1 Geist, Arial, sans-serif;
+  padding: .9rem 1rem;
+}
+.play svg { width: 1rem; height: 1rem; color: var(--link); }
+.play:hover span, .play:focus-visible span { background: #ffe1cd; }
+.play:focus-visible { outline: 3px solid white; outline-offset: -5px; }
+
+@media (max-width: 43rem) {
+  .play span { font-size: .81rem; padding: .7rem .85rem; top: .6rem; left: .6rem; }
+}

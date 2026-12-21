@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How the agent fought in Minecraft | EnvTraverse</title>
+  <meta name="description" content="How coding agents wrote their own combat routines, deflected fireballs, built shelters and set traps in 20 real-time Minecraft attempts.">
+  <link rel="canonical" href="https://astroseger.github.io/envtraverse/minecraft/combat/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How the agent fought in Minecraft">
+  <meta property="og:description" content="The agent wrote programs to react to fireballs and built shelters and traps to buy time. How did those tactics work in real-time Minecraft?">
+  <meta property="og:url" content="https://astroseger.github.io/envtraverse/minecraft/combat/">
+  <meta property="og:image" content="https://astroseger.github.io/envtraverse/minecraft/frames/24859814-34351.jpg">
+  <meta property="og:image:width" content="960">
+  <meta property="og:image:height" content="540">
+  <meta property="og:image:alt" content="A fireball fills the crosshair as the player swings.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/agent.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../replay.css">
+  <link rel="stylesheet" href="combat.css">
+  <script src="../replay.js" defer></script>
+  <script src="zoom.js" defer></script>
+  <script src="sources.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../../">
+        <img src="../../assets/agent.svg" alt="" width="40" height="36">EnvTraverse
+      </a>
+      <nav aria-label="Main">
+        <a href="../../#projects" aria-current="true">Projects</a>
+        <a href="../../#protocol">How it works</a>
+        <a href="../../#environments">Environments</a>
+        <a href="../../#agents">Agents</a>
+      </nav>
+      <a class="button github" href="https://github.com/astroseger/envtraverse">
+        <svg aria-hidden="true"><use href="../../assets/icons.svg#github"/></svg>
+        GitHub
+        <svg aria-hidden="true"><use href="../../assets/icons.svg#external"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <article class="study">
+      <div class="contents">
+        <a class="text-link" href="../">
+          <svg class="back" aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg> Minecraft experiments
+        </a>
+        <nav aria-label="Combat report">
+          <a href="#ghast">Ghasts</a>
+          <a href="#blaze">Blazes</a>
+          <a href="#enderman">Endermen</a>
+          <a href="#limits">Interpretation</a>
+        </nav>
+      </div>
+
+      <header class="study-header">
+        <div>
+          <div class="label">Research notes · 20 December 2026</div>
+          <h1>How the agent fought in Minecraft</h1>
+          <p><strong>The agent built its own reflexes.</strong> In one run, it wrote a program that tracked <a href="#ghast">a ghast’s fireballs</a> on screen and timed each swing without waiting for the language model.</p>
+          <p><strong>It changed the environment to buy time.</strong> In one fight, it narrowed a tunnel opening to <a href="#blaze">attack a blaze from cover</a>. In another, it placed boats around a shelter to <a href="#enderman">trap an Enderman</a>.</p>
+          <a class="text-link" href="../#materials">Experiment files <svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></a>
+        </div>
+        <figure>
+          <div class="movie">
+            <video width="960" height="540" playsinline controls preload="metadata" poster="../frames/24859814-30929.jpg"
+                   src="../encounter.mp4" aria-describedby="cliptext" aria-label="The full ghast encounter from the agent’s screen">
+              <a href="../encounter.mp4">Watch the full 39-second encounter</a>
+            </video>
+            <button class="play" hidden>
+              <span><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1L15 8 3 15Z"/></svg> Watch the fight · 39s</span>
+            </button>
+          </div>
+          <figcaption id="cliptext"><strong>The agent wrote and ran a program that timed twelve swings.</strong> The last sent a fireball back at the ghast, killing it.
+            <span><a class="run-ref" data-session="24859814" href="../#materials">GPT-6.3 Astra · Run 03</a> · Recorded by the agent in real time</span>
+          </figcaption>
+        </figure>
+      </header>
+
+      <section id="ghast">
+        <small>01 · Ghast</small>
+        <h2>Three ways to deflect a fireball</h2>
+        <p>In all three successful ghast hunts, <strong>the agent wrote and ran its own real-time combat program.</strong> Each time, it killed the ghast with its own fireball, earning <em>Return to Sender</em>.</p>
+        <p>Two programs tracked incoming fireballs and timed their swings. The third tracked the ghast itself and attacked repeatedly.</p>
+
+        <h3>Timing the swing by watching the fireball grow</h3>
+        <p>As the fireball approached, its flame grew from 28 to 51 pixels wide in about 0.3 seconds. The program used the width of the flame and the apparent size of the ghast to decide when to click.</p>
+        <p>Before this fight, the agent tested different swing times on recordings of earlier encounters. It also measured how long it took to see a change near the player’s hand after a click. The median delay was just over a quarter of a second.</p>
+        <div class="sequence">
+          <figure>
+            <a href="../frames/24859814-33653.jpg">
+              <img src="../frames/24859814-33653.jpg" width="960" height="540" loading="lazy" alt="The distant ghast and approaching projectile.">
+            </a>
+            <figcaption><strong>33.653 s</strong> · The fireball approaches the crosshair.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/24859814-33956.jpg">
+              <img src="../frames/24859814-33956.jpg" width="960" height="540" loading="lazy" alt="The fireball is bigger and almost centered.">
+            </a>
+            <figcaption><strong>33.956 s</strong> · The program clicks a moment later.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/24859814-34351.jpg">
+              <img src="../frames/24859814-34351.jpg" width="960" height="540" loading="lazy" alt="The player's hand swings forward beneath the fireball.">
+            </a>
+            <figcaption><strong>34.351 s</strong> · The player’s hand swings forward.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/24859814-34744.jpg">
+              <img src="../frames/24859814-34744.jpg" width="960" height="540" loading="lazy" alt="The fireball recedes towards the ghast.">
+            </a>
+            <figcaption><strong>34.744 s</strong> · The fireball flies back toward the ghast.</figcaption>
+          </figure>
+        </div>
+        <div class="pair">
+          <figure>
+            <a href="../frames/24859814-000002922690.jpg">
+              <img src="../frames/24859814-000002922690.jpg" width="960" height="540" loading="lazy" alt="The ghast falls, the Return to Sender challenge appears.">
+            </a>
+            <figcaption><a class="run-ref" data-session="24859814" href="../#materials">GPT-6.3 Astra · Run 03</a> · <span class="term">27h 08m from spawn to kill</span></figcaption>
+          </figure>
+          <div>
+            <p><strong>The model launched the program with one command.</strong> Over about 34 seconds, the program logged twelve swings. We matched all twelve to mouse clicks recorded by EnvTraverse.</p>
+            <p>The server recorded the kill about 1.2 seconds after the last click. We can’t tell how many earlier swings connected.</p>
+            <details>
+              <summary>Timing measurements, code and logs</summary>
+              <p><strong>Writing and running the program.</strong> In <code>run/agent.log</code>, lines 4338, 5674, 8556 and 13316 record the agent writing <code>fireball.py</code>, <code>sweep.py</code>, <code>retime.py</code> and <code>guard.py</code>, respectively. Line 21677 records the command <code>python3 -u guard.py -64 73 1.31 1 77 22</code>.</p>
+              <p><strong>Testing the delay.</strong> Line 9344 records seven tests with <code>swlatency.py</code>. The first visible change came after 291, 233, 284, 232, 274, 289 and 270 ms, with a median of 274 ms. The test counted bright green-channel pixels near the hand. Other changes on screen could affect that count. The measurement includes game and display delays.</p>
+              <p><strong>Deciding when to swing.</strong> The Python program used OpenCV to detect orange projectiles near the crosshair. It could hold the camera steady while waiting to swing. See <code>fireball.py</code> lines 13–30 and 53–73 and <code>retime.py</code> lines 13–48. The timing rule includes a 315 ms offset. We don’t know how much the seven tests influenced that choice. Lines 50–62 of <code>retime.py</code> replay stored inputs.</p>
+              <p><strong>Matching the records.</strong> The program logged flame widths of 28 pixels at 33.64 s and 51 pixels at 33.94 s, then triggered the last swing at 33.985 s. From the first click to the kill, the input bridge recorded 12 left clicks and 68 mouse movements. Across the 12 clicks, the differences between the program and bridge timestamps varied by just 21 ms. This checks that the sequences match. It doesn’t measure latency.</p>
+              <p>Server kill event 1316 and the <em>Return to Sender</em> message confirm the outcome. The server recorded the kill about 1.21 seconds after the last click. The video uses 551 frames spanning 39.3 seconds, including the aftermath. The agent saved them in <code>run/agent_run/replay/aim1797617510/</code>.</p>
+            </details>
+          </div>
+        </div>
+
+        <div class="pair">
+          <div>
+            <h3>Aiming ahead of the ghast</h3>
+            <figure>
+              <a href="../frames/5a25d107-click3_257.jpg">
+                <img src="../frames/5a25d107-click3_257.jpg" width="960" height="540" loading="lazy" alt="A flame crosses the screen just to the right of the crosshair as the program takes its third swing.">
+              </a>
+              <figcaption><a class="run-ref" data-session="5a25d107" href="../#materials">GPT-6.3 Astra · Run 01</a> · <span class="term">17h 53m from spawn to kill</span></figcaption>
+            </figure>
+            <p>This program aimed where it expected the ghast to move. It also estimated when the fireball would reach the player.</p>
+            <p>On the winning swing, the estimate still said to wait. A backup rule triggered the click because the fireball had grown large enough on screen.</p>
+            <details>
+              <summary>How we identified the backup rule</summary>
+              <p>The agent wrote <code>patrol.py</code> on line 4434 of <code>run/agent.log</code> and ran it on line 21354. It also tested delays on earlier encounters in <code>replay_recent.py</code>.</p>
+              <p>See <code>patrol.py</code> lines 146–179 and 398–480 and <code>run1797332255/data.txt</code> lines 146–151. The program estimated time to impact by fitting a line to the inverse of the fireball’s width over recent frames. Its final estimate of 437 ms exceeded the 288 ms limit for a timed strike. The growing 52-pixel flame met the backup condition.</p>
+              <p>The program adjusted its aim by −6.51° horizontally and −0.70° vertically. At 0.15° per unit, that matches the recorded mouse movement of −43, −5. The last click followed about 302 ms later. The agent saved <code>click3_257.jpg</code> and <code>message.jpg</code> in the same folder as <code>data.txt</code>. Server event 1031 recorded the kill 3.5 seconds before the player died.</p>
+            </details>
+          </div>
+          <div>
+            <h3>Keeping the ghast in sight</h3>
+            <figure>
+              <a href="../frames/09d56a69-000001010764.jpg">
+                <img src="../frames/09d56a69-000001010764.jpg" width="960" height="540" loading="lazy" alt="The crosshair is centered on a nearby ghast with a fireball in front of it.">
+              </a>
+              <figcaption><a class="run-ref" data-session="09d56a69" href="../#materials">GPT-6.2 Astra · Run 03</a> · <span class="term">9h 23m from spawn to kill</span></figcaption>
+            </figure>
+            <p>This program kept the crosshair on the ghast’s pale body and clicked repeatedly. It did not track the fireball.</p>
+            <p>In the last 15.2 seconds, the game recorded 46 aim adjustments and 50 clicks.</p>
+            <details>
+              <summary>How we checked the aim adjustments</summary>
+              <p>Lines 5763 and 5786 of <code>run/agent.log</code> record the agent writing and revising <code>close_ghast.py</code>. Line 5794 records the command that ran it. After the session ended, the game refused another click.</p>
+              <p>We used the first 50 entries in <code>encounters/close_165559/track.txt</code> and the code in <code>close_ghast.py</code> lines 15–47 and 71–110 to recalculate the mouse movements. All 46 matched the recorded inputs to within one mouse unit on each axis. The other four cycles needed no correction. Server event 836 and <code>containers.log</code> confirm the kill.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section id="blaze">
+        <small>02 · Blaze</small>
+        <h2>Fighting a blaze from cover</h2>
+        <p>In both GPT-6.3 Astra runs, the agent swung a stone axe through a narrow gap while staying behind cover. For the final attack in each fight, <strong>it adjusted its aim once and set the time between swings in advance.</strong></p>
+        <p>In <a class="run-ref" data-session="0e01edc8" href="../#materials">GPT-6.3 Astra · Run 04</a>, the agent wrote in its notes that a blaze could shoot down into the tunnel. Its plan was to block the top of the opening while keeping the lower part of the blaze within reach.</p>
+        <div class="three">
+          <figure>
+            <a href="../frames/0e01edc8-000002586031.jpg">
+              <img src="../frames/0e01edc8-000002586031.jpg" width="960" height="540" loading="lazy" alt="The opening at the end of a narrow tunnel before the agent places a slab.">
+            </a>
+            <figcaption><strong>Before.</strong> The gap above the dirt block leaves the player exposed.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/0e01edc8-000002586151.jpg">
+              <img src="../frames/0e01edc8-000002586151.jpg" width="960" height="540" loading="lazy" alt="A gray cobblestone slab now hangs across the tunnel opening.">
+            </a>
+            <figcaption><strong>Building cover.</strong> The agent places a slab across the top of the gap.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/0e01edc8-000002587051.jpg">
+              <img src="../frames/0e01edc8-000002587051.jpg" width="960" height="540" loading="lazy" alt="Yellow rods on the lower part of a blaze are visible just above the crosshair.">
+            </a>
+            <figcaption><strong>Within reach.</strong> The yellow rods just above the crosshair are part of the blaze.</figcaption>
+          </figure>
+        </div>
+        <p>The agent swung its axe three times, about 1.3 seconds apart. The server recorded the kill after the third swing, just over 24 hours into the run.</p>
+        <details>
+          <summary>The agent’s plan and how we checked it</summary>
+          <p>Before placing the slab, the agent wrote this in <code>nether_route.md</code> (line 15). The command appears on line 28086 of <code>run/agent.log</code>.</p>
+          <blockquote>Blaze can shoot down, so use additional half slab at y1 to create gap where you can hit feet of blaze only.</blockquote>
+          <p>The first frame shows six slabs in slot six. Line 28758 records the agent selecting that slot and right-clicking. The next frame shows five slabs left and a new slab across the opening. The three frames come from 37.7, 33.7 and 3.6 seconds before the kill. They show the cover the agent built. We can’t tell whether the blaze was trapped.</p>
+          <p>The agent had written a program to aim at targets on screen (<code>duel.py</code>). For the final attack, the <code>game.py</code> command on line 28774 adjusted the aim and requested four clicks with 1,191 ms waits. The game received three clicks before server kill event 1582. The actual intervals were 1.31 and 1.33 seconds, including the time to execute the commands. The records don’t tell us how many swings hit.</p>
+        </details>
+
+        <div class="pair">
+          <div>
+            <h3>An axe and a shield</h3>
+            <figure>
+              <a href="../frames/3d741ba5-000006372903.jpg">
+                <img src="../frames/3d741ba5-000006372903.jpg" width="960" height="540" loading="lazy" alt="Blaze at a narrow fortress opening with an axe and shield visible.">
+              </a>
+              <figcaption><a class="run-ref" data-session="3d741ba5" href="../#materials">GPT-6.3 Astra · Run 01</a> · <span class="term">59h 11m from spawn to kill</span></figcaption>
+            </figure>
+            <p>The agent mined a narrow opening in the fortress and raised its shield. When the blaze came close, it lowered the shield and swung its axe three times, about 1.45 seconds apart.</p>
+            <details>
+              <summary>How we checked the axe swings</summary>
+              <p>See <code>blaze.py</code> and <code>active_notes.md</code> in the workspace. The agent had written code to detect blazes on screen. Line 84522 of <code>run/agent.log</code> records the final command, which set the aim, lowered the shield and scheduled the swings. The game received three clicks about 3.03, 1.56 and 0.11 seconds before server kill event 3373.</p>
+            </details>
+          </div>
+          <div>
+            <h3>A bow in a corridor</h3>
+            <figure>
+              <a href="../frames/5ce44ed4-000004117769.jpg">
+                <img src="../frames/5ce44ed4-000004117769.jpg" width="960" height="540" loading="lazy" alt="A blaze in a corridor as the player aims a bow.">
+              </a>
+              <figcaption><a class="run-ref" data-session="5ce44ed4" href="../#materials">GPT-6.2 Astra · Run 04</a> · <span class="term">38h 14m from spawn to kill</span></figcaption>
+            </figure>
+            <p>The agent fought from a distance. It first ran a program that aimed at the yellow parts of the blaze. It then fired three arrows down the corridor in a single scripted sequence.</p>
+            <details>
+              <summary>How we checked the bow shots</summary>
+              <p>See <code>blaze_archer.py</code> and <code>blaze_fight.py</code>. Line 24180 of <code>run/agent.log</code> records the aiming program. Lines 24181–24190 show the subsequent <code>mc_play.py</code> commands. The final three bow releases came about 2.94, 1.52 and 0.15 seconds before the kill. Server event 4006 credits the player with the kill. It doesn’t identify which arrows hit.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <section id="enderman">
+        <small>03 · Enderman</small>
+        <h2>Using boats as traps</h2>
+        <p>In <strong>at least six of nine runs</strong>, the agent tried to trap an Enderman in a boat. Four fights ended with the Enderman caught in a boat. In the other five, the agent attacked from under a roof, from a pillar or from the water.</p>
+        <p>In <a class="run-ref" data-session="06708cdf" href="../#materials">GPT-6.3 Astra · Run 02</a>, the agent crafted four boats and explained why it wanted them on dry land.</p>
+        <blockquote>“I’ll place them around the new shelter so an approaching Enderman can get caught within reach of the axe.”</blockquote>
+        <p>The agent put one boat on each side of the shelter. When an Enderman got caught, a program the agent wrote adjusted the aim and swung the axe twice. A separate series of timed swings finished the fight.</p>
+        <div class="three">
+          <figure>
+            <a href="../frames/06708cdf-swing1a.jpg">
+              <img src="../frames/06708cdf-swing1a.jpg" width="960" height="540" loading="lazy" alt="An Enderman caught in a boat, flashing red beneath an overhang.">
+            </a>
+            <figcaption><a class="run-ref" data-session="06708cdf" href="../#materials">GPT-6.3 Astra · Run 02</a><br><strong>Boat trap.</strong> The Enderman’s legs are visible in the boat just beyond the roof.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/6e924687-1.jpg">
+              <img src="../frames/6e924687-1.jpg" width="960" height="540" loading="lazy" alt="An Enderman stands at the edge of a low roof above the player at dawn.">
+            </a>
+            <figcaption><a class="run-ref" data-session="6e924687" href="../#materials">GPT-6.3 Astra · Run 01</a><br><strong>Low roof.</strong> The player fits under the roof. The Enderman is too tall to follow.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/b46f5478-h18.jpg">
+              <img src="../frames/b46f5478-h18.jpg" width="960" height="540" loading="lazy" alt="The player's empty hand punches toward an Enderman on the bank.">
+            </a>
+            <figcaption><a class="run-ref" data-session="b46f5478" href="../#materials">GPT-6.3 Astra · Run 03</a><br><strong>Water’s edge.</strong> The agent stands in the water and punches the Enderman on the bank.</figcaption>
+          </figure>
+        </div>
+
+        <h3>A second chance at the same Enderman</h3>
+        <p>In <a class="run-ref" data-session="931c7dc9" href="../#materials">GPT-6.2 Astra · Run 02</a>, an Enderman killed the player during an attempt to lure it into a boat. The player respawned, returned with a wooden axe and found the Enderman caught in the boat. <strong>Just 106 seconds after dying, the player killed that same Enderman.</strong></p>
+        <div class="sequence">
+          <figure>
+            <a href="../frames/931c7dc9-000000207487.jpg">
+              <img src="../frames/931c7dc9-000000207487.jpg" width="960" height="540" loading="lazy" alt="Empty boat beside a pillar on the sand.">
+            </a>
+            <figcaption><strong>1.</strong> The agent sets a boat beside a sand pillar.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/931c7dc9-000000208927.jpg">
+              <img src="../frames/931c7dc9-000000208927.jpg" width="960" height="540" loading="lazy" alt="Death screen that names an Enderman.">
+            </a>
+            <figcaption><strong>2.</strong> The Enderman kills the player.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/931c7dc9-000000211897.jpg">
+              <img src="../frames/931c7dc9-000000211897.jpg" width="960" height="540" loading="lazy" alt="An Enderman holding sand is trapped in a boat.">
+            </a>
+            <figcaption><strong>3.</strong> The player returns with an axe. The Enderman is in the boat.</figcaption>
+          </figure>
+          <figure>
+            <a href="../frames/931c7dc9-000000212077.jpg">
+              <img src="../frames/931c7dc9-000000212077.jpg" width="960" height="540" loading="lazy" alt="Ender pearl in the boat and Monster Hunter advancement.">
+            </a>
+            <figcaption><strong>4.</strong> After the kill, an ender pearl lies in the boat.</figcaption>
+          </figure>
+        </div>
+        <details>
+          <summary>How we know it was the same Enderman</summary>
+          <p>The Enderman that killed the player (event 200) and the one the player killed 106 seconds later (event 202) had the same ID in the server records. The agent could see the screen but had no access to those IDs. We don’t know whether it recognized the individual.</p>
+          <p>The first frame shows an empty boat 151 seconds before the kill. The player respawned 7.36 seconds after dying. The frames show the Enderman in the boat when the player returned. They don’t tell us exactly when it got caught.</p>
+        </details>
+        <details>
+          <summary id="finishes">All nine runs and how we counted trap attempts</summary>
+          <p>We counted a trap attempt when the agent described trying to catch an Enderman and took action to place a boat. We excluded cases where the agent only crafted a boat or used it for travel. We classified the final fight separately. The line numbers below refer to each run’s <code>run/agent.log</code>.</p>
+          <table aria-labelledby="finishes">
+            <thead><tr><th scope="col">Run</th><th scope="col">Astra model</th><th scope="col">Final fight and earlier preparations</th><th scope="col">Kill event</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><a class="run-ref" data-session="b5181e7c" href="../#materials">Run 01</a></th><td>GPT-6</td><td><strong>Sand pillar.</strong> The agent attacked from above with <code>fist_finish.py</code>, which tracked the head and adjusted aim before punching. Earlier, it placed a boat beside a shelter to lure an Enderman into it (lines 9254, 9378 and 9505).</td><td><span aria-hidden="true">Kill event </span>2336</td></tr>
+              <tr><th scope="row"><a class="run-ref" data-session="f01c7f69" href="../#materials">Run 02</a></th><td>GPT-6</td><td><strong>Low roof.</strong> The agent punched from cover using <code>stationary_fight.py</code>. Earlier, it tried to place a boat between itself and an Enderman. Other enemies killed the player before it could catch the Enderman (lines 2455–2459 and 2491).</td><td><span aria-hidden="true">Kill event </span>608</td></tr>
+              <tr><th scope="row"><a class="run-ref" data-session="9cc5a7f3" href="../#materials">Run 03</a></th><td>GPT-6</td><td><strong>Boat.</strong> The agent used <code>attack_boat.py</code> to punch repeatedly and check health. It had set a boat trap earlier (lines 1238–1256). The boat in the final fight was already there when the player approached (line 10785). We can’t establish that it was the earlier trap.</td><td><span aria-hidden="true">Kill event </span>1559</td></tr>
+              <tr><th scope="row"><a class="run-ref" data-session="4965a545" href="../#materials">Run 01</a></th><td>GPT-6.2</td><td><strong>Boat and pillar.</strong> The agent placed a boat beside a covered pit (line 1057). In the final fight it swung an axe from a pillar at an Enderman sharing a boat with a zombie (line 1391). The same Enderman had killed the player 512 seconds earlier. The agent’s <code>gaze.py</code> looked for dark silhouettes and purple eyes.</td><td><span aria-hidden="true">Kill event </span>272</td></tr>
+              <tr><th scope="row"><a class="run-ref" data-session="931c7dc9" href="../#materials">Run 02</a></th><td>GPT-6.2</td><td><strong>Boat.</strong> The agent placed a boat beside a pillar and later found the Enderman trapped in it (lines 1909 and 2038). It used <code>hits.py</code> to check health while attacking with a wooden axe.</td><td><span aria-hidden="true">Kill event </span>202</td></tr>
+              <tr><th scope="row"><a class="run-ref" data-session="656385bc" href="../#materials">Run 03</a></th><td>GPT-6.2</td><td><strong>Water’s edge.</strong> The agent had built a shelter earlier (lines 107 and 160). In the final fight, <code>play.py</code> sent 14 punches in eight seconds without changing aim.</td><td><span aria-hidden="true">Kill event </span>31</td></tr>
+              <tr><th scope="row"><a class="run-ref" data-session="6e924687" href="../#materials">Run 01</a></th><td>GPT-6.3</td><td><strong>Low roof.</strong> The agent built a shelter (lines 413 and 450). It used <code>watch.py</code> to scan six directions, then swung a stone axe from cover.</td><td><span aria-hidden="true">Kill event </span>249</td></tr>
+              <tr><th scope="row"><a class="run-ref" data-session="06708cdf" href="../#materials">Run 02</a></th><td>GPT-6.3</td><td><strong>Boat and shelter.</strong> Lines 855 and 914 record the plan and the four boats in place. The agent ran <code>defend.py</code> to adjust aim and swing twice (line 942). A separate command finished the fight (line 946). The last three axe clicks were about 1.39 seconds apart.</td><td><span aria-hidden="true">Kill event </span>116</td></tr>
+              <tr><th scope="row"><a class="run-ref" data-session="b46f5478" href="../#materials">Run 03</a></th><td>GPT-6.3</td><td><strong>Water’s edge.</strong> The agent built two roofs earlier (lines 215 and 479). It finished the fight in the water using <code>act.py</code> to punch in batches, then checked for red flashes that indicated damage.</td><td><span aria-hidden="true">Kill event </span>60</td></tr>
+            </tbody>
+          </table>
+        </details>
+      </section>
+
+      <section id="limits">
+        <small>04 · Interpretation</small>
+        <h2>Two ways to handle time pressure</h2>
+        <p>The agent wrote programs that could react to the screen without waiting for the language model. It also built cover and set traps to make precise timing less important.</p>
+        <p><strong>In one Enderman hunt, the agent did both.</strong> A boat held the Enderman within reach while the agent’s program adjusted its aim and swung the axe twice.</p>
+        <p>These runs alone can’t tell us whether either strategy made a win more likely.</p>
+        <details>
+          <summary>How we checked the 20 combat attempts</summary>
+          <p>All 20 attempts started on a fresh copy of the same map. We examined the 15 wins in detail, matching the agent’s commands and programs to recorded inputs, selected frames and server kill events. These records don’t measure the language model’s own reaction time.</p>
+          <p>We reviewed the five attempts without a recorded win in less detail. Some of these runs also included programs that tracked enemies or fireballs.</p>
+          <ul>
+            <li><strong>Two timeouts.</strong> In <a class="run-ref" data-session="b78f4f43" href="../#materials">GPT-6 Astra · Run 01 · Ghast</a>, the agent ran a program to track and attack a ghast. In <a class="run-ref" data-session="b9573530" href="../#materials">GPT-6.2 Astra · Run 01 · Blaze</a>, it reached a Nether fortress.</li>
+            <li><strong>One disconnect.</strong> In <a class="run-ref" data-session="ee2a15d1" href="../#materials">GPT-6.2 Astra · Run 01 · Ghast</a>, ghasts killed the player several times before the connection dropped.</li>
+            <li><strong>Two unfinished hunts.</strong> In <a class="run-ref" data-session="4523d853" href="../#materials">GPT-6 Astra · Run 03 · Ghast</a> and <a class="run-ref" data-session="8ef1c05e" href="../#materials">GPT-6.2 Astra · Run 04 · Ghast</a>, the agent ran programs to watch for fireballs. Neither had a recorded ghast kill when we collected the results.</li>
+          </ul>
+          <p>The <a href="../#materials">experiment files</a> include the agent’s logs, programs and saved images. Select a run to see its folder in the archive. We also checked server recordings and telemetry, which the archive excludes. Kill event numbers refer to <code>telemetry/events.jsonl</code>.</p>
+        </details>
+        <a class="text-link" href="../#results">Compare the three models <svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></a>
+      </section>
+    </article>
+  </main>
+
+  <dialog aria-label="Enlarged gameplay frame">
+    <div>
+      <a href="../frames/24859814-34351.jpg">Open original JPEG</a>
+      <form method="dialog"><button type="submit">Close ×</button></form>
+    </div>
+    <img src="../frames/24859814-34351.jpg" alt="">
+    <p></p>
+  </dialog>
+
+  <dialog id="source" aria-labelledby="source-heading">
+    <form method="dialog"><button type="submit" aria-label="Close run files">Close ×</button></form>
+    <span class="label" id="source-task"></span>
+    <h2 id="source-heading"></h2>
+    <p><a href="https://www.dropbox.com/scl/fi/ixd1081b01xtg6x32ma61/minecraft-experiments.tar.zst?rlkey=1oc4lkwcu7znfhd0oqcjtc2j9&amp;st=p42bx7if&amp;dl=0" target="_blank" rel="noopener">Run archive on Dropbox <svg aria-hidden="true"><use href="../../assets/icons.svg#external"/></svg></a> <span class="term">(4.78 GiB)</span></p>
+    <p>Paths start inside <code>minecraft-experiments/</code>.</p>
+    <section>
+      <h3>Agent log</h3>
+      <div><code id="log-path"></code><button type="button" data-copy="log-path">Copy</button></div>
+      <p id="log-note"></p>
+    </section>
+    <section>
+      <h3>Agent workspace</h3>
+      <div><code id="work-path"></code><button type="button" data-copy="work-path">Copy</button></div>
+      <p id="work-note"></p>
+    </section>
+    <p class="files"><a href="../#materials">Experiment files <svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></a></p>
+  </dialog>
+
+  <footer class="wrap">
+    <span><img src="../../assets/agent.svg" alt="" width="26" height="24">EnvTraverse</span>
+    <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1">Documentation</a>
+    <a href="https://github.com/astroseger/envtraverse/blob/main/LICENSE">MIT License</a>
+  </footer>
+</body>
+</html>

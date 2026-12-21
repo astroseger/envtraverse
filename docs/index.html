@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EnvTraverse — Environment-agnostic agents</title>
+  <meta name="description" content="Explore EnvTraverse, a framework for evaluating the same agent across Minecraft, ARC-AGI-3, AGI Maze, and Terminal-Bench through one interaction protocol.">
+  <link rel="canonical" href="https://astroseger.github.io/envtraverse/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="EnvTraverse — Environment-agnostic agents">
+  <meta property="og:description" content="Explore EnvTraverse, a framework for evaluating the same agent across Minecraft, ARC-AGI-3, AGI Maze, and Terminal-Bench through one interaction protocol.">
+  <meta property="og:url" content="https://astroseger.github.io/envtraverse/">
+  <meta property="og:image" content="https://astroseger.github.io/envtraverse/assets/worlds.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./assets/agent.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="./">
+        <img src="./assets/agent.svg" alt="" width="40" height="36">EnvTraverse
+      </a>
+      <nav aria-label="Main">
+        <a href="./#projects">Projects</a>
+        <a href="./#protocol">How it works</a>
+        <a href="./#environments">Environments</a>
+        <a href="./#agents">Agents</a>
+      </nav>
+      <a class="button github" href="https://github.com/astroseger/envtraverse">
+        <svg aria-hidden="true"><use href="./assets/icons.svg#github"/></svg>
+        GitHub
+        <svg aria-hidden="true"><use href="./assets/icons.svg#external"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <section class="hero">
+      <div>
+        <h1>One agent.<br><span>Many worlds.</span></h1>
+        <p>EnvTraverse is a framework for testing agents across environments. One shared protocol lets you keep the agent’s code, prompts, and built-in tools unchanged.</p>
+        <div class="actions">
+          <a class="button primary" href="#projects">
+            Explore projects <svg class="down" aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg>
+          </a>
+          <a class="button" href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1">
+            Documentation <svg aria-hidden="true"><use href="./assets/icons.svg#external"/></svg>
+          </a>
+        </div>
+      </div>
+      <img src="./assets/worlds.webp" alt="One robot explores a maze, a puzzle board and a block world." width="1536" height="1024" fetchpriority="high">
+    </section>
+
+    <section id="projects">
+      <h2><svg aria-hidden="true"><use href="./assets/icons.svg#folder"/></svg>Research projects</h2>
+      <div class="projects">
+        <a class="project" href="./scaffolding/">
+          <img src="./assets/scaffolding.webp" width="1859" height="846" alt="">
+          <div class="project-info">
+            <h3>Improving Environment-Agnostic Coding Agents: The Role of Scaffolding</h3>
+            <svg aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg>
+          </div>
+        </a>
+        <a class="project" href="./warped-images/">
+          <img src="./assets/warped-images.webp" width="1860" height="846" alt="">
+          <div class="project-info">
+            <h3>Can Environment-Agnostic Agents Solve <span class="term">ARC-AGI-3</span> from Warped and Noisy Images?</h3>
+            <svg aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg>
+          </div>
+        </a>
+        <a class="project" href="./minecraft/">
+          <img src="./assets/minecraft.webp" width="1860" height="846" alt="">
+          <div class="project-info">
+            <h3>Experiments with <span class="term">Real-Time</span> Minecraft</h3>
+            <svg aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <section class="protocol" id="protocol">
+      <div>
+        <h2>How EnvTraverse works</h2>
+        <p>We built EnvTraverse to make it possible to demonstrate that an agent is <strong>environment-agnostic</strong>. The same agent can solve visual puzzles, navigate mazes, work in a terminal, or play Minecraft in real time without any environment-specific logic built into it.</p>
+        <p>This allows us to investigate whether improvements to an agent carry over from one environment to another, as explored in <a href="./scaffolding/">our study on agent scaffolding</a>.</p>
+        <a class="text-link" href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/README.md#common-interaction-interface">Explore the framework <svg aria-hidden="true"><use href="./assets/icons.svg#external"/></svg></a>
+      </div>
+      <ol>
+        <li>
+          <h3>The environment describes the task</h3>
+          <p>It explains the goal, the available actions, and how to interact with it.</p>
+        </li>
+        <li>
+          <h3>The agent chooses an action</h3>
+          <p>The agent uses the same communication protocol in every environment.</p>
+        </li>
+        <li>
+          <h3>The environment returns an observation</h3>
+          <p>The observation may contain text, images, or other data. The exchange repeats until the session ends.</p>
+        </li>
+      </ol>
+    </section>
+
+    <div class="catalog">
+      <section id="environments">
+        <h2>Environments</h2>
+        <ul>
+          <li>
+            <h3>Real-time Minecraft</h3>
+            <p>Craft a wooden pickaxe or defeat a zombie in a world that keeps running while the agent thinks.</p>
+          </li>
+          <li>
+            <h3>Terminal-Bench</h3>
+            <p>Command-line tasks from versions 2.1, 3.0, and 4.0, as well as Terminal-Bench-Science 0.1.</p>
+          </li>
+          <li>
+            <h3>ARC-AGI-3</h3>
+            <p>Different versions of the environment present the same puzzles as text, clear images, or warped and noisy images.</p>
+          </li>
+          <li>
+            <h3>AGI Maze</h3>
+            <p>Navigate individual mazes or sequences of mazes using textual observations.</p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="agents">
+        <h2>Agents</h2>
+        <p>EnvTraverse includes agents built with <strong>Codex</strong>, <strong>FreeHand</strong>, and <strong>OpenCode</strong>. Each has two main variants.</p>
+        <ul>
+          <li>
+            <h3>Baseline</h3>
+            <p>The agent is asked to keep working until it completes the task.</p>
+          </li>
+          <li>
+            <h3>Stop-and-report</h3>
+            <p>The agent is asked to pause and explain when it is unsure how to proceed. The run can then resume automatically.</p>
+          </li>
+        </ul>
+        <section class="get-started">
+          <h3>Run an experiment</h3>
+          <p>The supplied configurations use OpenAI models. Choose an
+            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/run_config_examples/">example configuration</a>
+            and follow the <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/docs/running/">setup guide</a>.</p>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap">
+    <span><img src="./assets/agent.svg" alt="" width="26" height="24">EnvTraverse</span>
+    <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1">Documentation</a>
+    <a href="https://github.com/astroseger/envtraverse/blob/main/LICENSE">MIT License</a>
+  </footer>
+</body>
+</html>

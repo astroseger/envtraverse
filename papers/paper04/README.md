@@ -1,8 +1,6 @@
 # Supporting materials for “Can Environment-Agnostic Agents Solve ARC-AGI-3 from Warped and Noisy Images?”
 
-**Paper:** arXiv link coming soon.
-
-**Temporary article link:** [Google Drive](https://drive.google.com/file/d/1kD4KvfYtYykf_auaQtKzwN4SK8R-CntV/view?usp=sharing)
+**Paper:** [Research Square](https://www.researchsquare.com/article/rs-11658804/v1)
 
 ## Code and agents
 
