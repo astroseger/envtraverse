@@ -1,0 +1,36 @@
+agent: agent_v1_08_wstop3
+agent_parameters:
+  model: gpt-6.3-astra
+  reasoning_effort: max
+agent_docker_build_args:
+  CODEX_VERSION: "0.177.4"
+environment: minecraft_realtime
+environment_parameters:
+  minecraft_task_timeout_seconds: 432000 # 5 days
+  difficulty: normal
+  hardcore: false
+  seed: 123456
+  width: 960
+  height: 540
+  capture_fps: 30
+  render_fps: 20
+  record_fps: 1
+  startup_timeout_seconds: 600
+mem_disk_mounts:
+  - mount: /latest_frame
+    size: 10mb
+server_mounts:
+  - source: ./run_mc/socket
+    target: /run/minecraft-realtime
+games:
+  - kill_blaze
+  - kill_ghast
+  - kill_enderman
+  - craft_diamond_pickaxe 
+accounts: []
+
+runner:
+  container_memory_gib: 64
+  process_data_soft_limit_gib: 32
+  process_data_hard_limit_gib: 32
+

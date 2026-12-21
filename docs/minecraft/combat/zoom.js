@@ -5,7 +5,7 @@ if (typeof viewer.showModal === "function") {
   const original = viewer.querySelector("a");
   const caption = viewer.querySelector("p");
 
-  for (const link of document.querySelectorAll("figure a")) {
+  for (const link of document.querySelectorAll("figure > a")) {
     link.setAttribute("aria-haspopup", "dialog");
     link.addEventListener("click", event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

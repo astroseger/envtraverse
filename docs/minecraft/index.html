@@ -17,7 +17,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../assets/agent.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="replay.css">
   <link rel="stylesheet" href="minecraft.css">
+  <script src="replay.js" defer></script>
   <script src="results.js" defer></script>
 </head>
 <body>
@@ -109,56 +111,100 @@
       <section class="highlight" id="comparison">
         <h2>Are language models getting better at operating in real time?</h2>
         <div>
-          <p>In our experiments, GPT-6 Astra recorded no successful ghast hunts. GPT-6.2 Astra completed one ghast hunt and one blaze hunt in five attempts. <strong>GPT-6.3 Astra completed all four hunts.</strong> These preliminary results suggest that the ability of language models to operate in real-time environments may be improving rapidly.</p>
-          <p class="note">Two ghast hunts were still unfinished when we collected the results, one with GPT-6 Astra and one with GPT-6.2 Astra.</p>
+          <p>GPT-6 Astra recorded no successful ghast hunts. GPT-6.2 Astra completed one ghast hunt and one blaze hunt in five attempts. <strong>GPT-6.3 Astra completed all four hunts.</strong></p>
+          <p>Time mattered. At the 24-hour mark, GPT-6.3 Astra had finished one hunt. The second ended just 80 seconds later. By hour 60, it had finished all four.</p>
         </div>
         <a class="text-link" href="#results">Compare all 33 attempts <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
       </section>
 
       <section id="results" class="comparison">
-        <div>
-          <h2>Three models, one map</h2>
-          <p>All three models succeeded on every attempt to craft a diamond pickaxe or kill an Enderman. Median crafting time fell from <strong>4h 14m</strong> with GPT-6 Astra to <strong>2h 47m</strong> with GPT-6.2 Astra and <strong>44m</strong> with GPT-6.3 Astra.</p>
-          <p>Ghast and blaze hunts required entering the Nether. After 24 hours, GPT-6.3 Astra had finished one of four hunts. Another ended 80 seconds later. <strong>By hour 60, it had finished all four.</strong></p>
-          <p class="note" id="hint" hidden>Select an elapsed time to see how far the same runs had progressed.</p>
-          <a class="text-link" href="runs.csv" download>All 33 attempts (CSV) <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
-        </div>
-        <div>
-          <p class="conditions">The agent started each attempt empty-handed on a fresh copy of the same Survival map. It had up to five real days to reach one goal. We used Normal difficulty and allowed respawns.</p>
-          <div class="cutoffs" role="group" aria-label="Show goals reached within this many hours" hidden>
-            <button value="1" aria-pressed="false">1h</button>
-            <button value="10" aria-pressed="false">10h</button>
-            <button value="24" aria-pressed="false">24h</button>
-            <button value="48" aria-pressed="false">48h</button>
-            <button value="60" aria-pressed="false">60h</button>
-            <button value="120" aria-pressed="true">120h</button>
+        <header class="section-title">
+          <h2>Model comparison</h2>
+          <a class="text-link" href="#materials">Experiment files <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+        </header>
+        <p class="conditions">The agent started each attempt empty-handed on a fresh copy of the same Survival map. It had five real days to reach one goal, with Normal difficulty and respawns enabled.</p>
+        <div class="pair">
+          <div>
+            <h3>How often did the agent succeed?</h3>
+            <p class="chart-info" id="hint" hidden>Select a time to see progress in the same five-day runs.</p>
+            <div class="cutoffs" role="group" aria-label="Show goals reached within this many hours" hidden>
+              <button value="1" aria-pressed="false">1h</button>
+              <button value="10" aria-pressed="false">10h</button>
+              <button value="24" aria-pressed="false">24h</button>
+              <button value="48" aria-pressed="false">48h</button>
+              <button value="60" aria-pressed="false">60h</button>
+              <button value="120" aria-pressed="true">120h</button>
+            </div>
+            <table aria-describedby="outcomes disconnect">
+              <caption aria-live="polite">Goals reached within <span id="hours">120 hours</span> / attempts</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Goal</th>
+                  <th scope="col" data-model="gpt-6-astra">GPT-6 <span>Astra</span></th>
+                  <th scope="col" data-model="gpt-6.2-astra">GPT-6.2 <span>Astra</span></th>
+                  <th scope="col" data-model="gpt-6.3-astra">GPT-6.3 <span>Astra</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-task="kill_ghast">
+                  <th scope="row">Kill a ghast</th><td>0/2</td><td>1/3</td><td>2/2</td>
+                </tr>
+                <tr data-task="kill_blaze">
+                  <th scope="row">Kill a blaze</th><td>—</td><td>1/2</td><td>2/2</td>
+                </tr>
+                <tr data-task="kill_enderman">
+                  <th scope="row">Kill an Enderman</th><td>3/3</td><td>3/3</td><td>3/3</td>
+                </tr>
+                <tr data-task="craft_diamond_pickaxe">
+                  <th scope="row">Craft a diamond pickaxe</th><td>4/4</td><td>4/4</td><td>5/5</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="note" id="outcomes">A dash means no attempt. The totals include two unfinished ghast hunts, one each for GPT-6 and GPT-6.2. Neither had a recorded success.</p>
+            <p class="note" id="disconnect">One GPT-6.2 Astra ghast hunt ended in a disconnect. We counted it as a failure under the <a href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/src/server/environments/minecraft_realtime/description.py#L28">task rules</a>.</p>
           </div>
-          <table aria-describedby="outcomes">
-            <caption aria-live="polite">Goals reached within <span id="hours">120 hours</span> / attempts</caption>
-            <thead>
-              <tr>
-                <th scope="col">Goal</th>
-                <th scope="col" data-model="gpt-6-astra">GPT-6 <span>Astra</span></th>
-                <th scope="col" data-model="gpt-6.2-astra">GPT-6.2 <span>Astra</span></th>
-                <th scope="col" data-model="gpt-6.3-astra">GPT-6.3 <span>Astra</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr data-task="kill_ghast">
-                <th scope="row">Kill a ghast</th><td>0/2</td><td>1/3</td><td>2/2</td>
-              </tr>
-              <tr data-task="kill_blaze">
-                <th scope="row">Kill a blaze</th><td>—</td><td>1/2</td><td>2/2</td>
-              </tr>
-              <tr data-task="kill_enderman">
-                <th scope="row">Kill an Enderman</th><td>3/3</td><td>3/3</td><td>3/3</td>
-              </tr>
-              <tr data-task="craft_diamond_pickaxe">
-                <th scope="row">Craft a diamond pickaxe</th><td>4/4</td><td>4/4</td><td>5/5</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="note" id="outcomes">The dash means no recorded attempt. Two ghast runs were unfinished when we collected these results, one each for GPT-6 and GPT-6.2. Both count as attempts without a recorded success. One GPT-6.2 ghast run ended in a disconnect.</p>
+          <div>
+            <h3>How fast did it craft a diamond pickaxe?</h3>
+            <p class="chart-info">Each dot is one attempt. All 13 succeeded.</p>
+            <figure class="times" aria-label="Time to craft a diamond pickaxe by model">
+              <div class="series">
+                <div class="model"><strong>GPT-6 Astra</strong><span>Median <b>4h 14m</b></span></div>
+                <ul class="strip" aria-label="GPT-6 Astra completion times">
+                  <li style="--seconds: 7243" title="2h 0m 43s"><span>2h 0m 43s</span></li>
+                  <li style="--seconds: 12643" title="3h 30m 43s"><span>3h 30m 43s</span></li>
+                  <li style="--seconds: 17780" title="4h 56m 20s"><span>4h 56m 20s</span></li>
+                  <li style="--seconds: 58061" title="16h 7m 41s"><span>16h 7m 41s</span></li>
+                </ul>
+              </div>
+              <div class="series">
+                <div class="model"><strong>GPT-6.2 Astra</strong><span>Median <b>2h 47m</b></span></div>
+                <ul class="strip" aria-label="GPT-6.2 Astra completion times">
+                  <li style="--seconds: 4657" title="1h 17m 37s"><span>1h 17m 37s</span></li>
+                  <li style="--seconds: 7823" title="2h 10m 23s"><span>2h 10m 23s</span></li>
+                  <li style="--seconds: 12181" title="3h 23m 1s"><span>3h 23m 1s</span></li>
+                  <li style="--seconds: 15348" title="4h 15m 48s"><span>4h 15m 48s</span></li>
+                </ul>
+              </div>
+              <div class="series">
+                <div class="model"><strong>GPT-6.3 Astra</strong><span>Median <b>44m</b></span></div>
+                <ul class="strip" aria-label="GPT-6.3 Astra completion times">
+                  <li style="--seconds: 1379; --lane: -1" title="22m 59s"><span>22m 59s</span></li>
+                  <li style="--seconds: 1454; --lane: 1" title="24m 14s"><span>24m 14s</span></li>
+                  <li style="--seconds: 2625" title="43m 45s"><span>43m 45s</span></li>
+                  <li style="--seconds: 5527" title="1h 32m 7s"><span>1h 32m 7s</span></li>
+                  <li style="--seconds: 17550" title="4h 52m 30s"><span>4h 52m 30s</span></li>
+                </ul>
+              </div>
+              <div class="axis" aria-hidden="true">
+                <span style="--hour: 0">0h</span>
+                <span style="--hour: 4">4h</span>
+                <span style="--hour: 8">8h</span>
+                <span style="--hour: 12">12h</span>
+                <span style="--hour: 16">16h</span>
+              </div>
+              <figcaption>With GPT-6.3 Astra, the agent crafted a diamond pickaxe <strong>in under an hour on three of five attempts</strong>. Its slowest attempt took nearly five hours.</figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 
@@ -170,7 +216,7 @@
           <details>
             <summary>Methods and limitations</summary>
             <p>Earlier models wrote controllers too, including in runs that timed out. We still need to test how much the differences come from combat, navigation, preparation or recovery after death. These results cover one map and a small number of attempts.</p>
-            <p>We used Minecraft Java Edition 1.21.1, seed 123456, at 960 × 540 pixels. The render cap was 20 fps, with a target capture rate of 30 fps. The server archived one frame per second. The video uses the more frequent images the agent saved during run <code>24859814</code>, preserving their recorded timing.</p>
+            <p>We used Minecraft Java Edition 1.21.1, seed 123456, at 960 × 540 pixels. The render cap was 20 fps, with a target capture rate of 30 fps. The server archived one frame per second. The video uses the more frequent images the agent saved during <a href="./combat/#ghast">GPT-6.3 Astra · Run 03</a> on the ghast task, preserving their recorded timing.</p>
             <p>We ran the EnvTraverse <a href="../scaffolding/">stop-and-report</a> Codex agent with maximum reasoning effort. The first batches for GPT-6 and GPT-6.2 used Codex 0.170.0. The remaining runs used 0.177.4. The agent had no in-game debug screen, game commands or internet access.</p>
             <p>A separate evaluator on the server checked whether the player crafted the requested item or received credit for the kill. It read the game’s internal state, which the agent could not access.</p>
             <p>Our <a href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/analysis_scripts/minecraft_realtime/analysis_v1.py">analysis script</a> reads the server’s verdicts. Times are elapsed seconds from the start of play. Deaths, actions and kills cover the recorded session. The CSV reports weighted token costs in millions.</p>
@@ -181,6 +227,37 @@
             <a class="button" href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/minecraft_realtime/">Environment code <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg></a>
           </div>
         </div>
+      </section>
+
+      <section class="materials" id="materials">
+        <div>
+          <h2>Experiment files</h2>
+          <p>Use the model, run number and task to find an attempt in the archive. The results CSV gives the exact folder for each one.</p>
+        </div>
+        <ul>
+          <li>
+            <div>
+              <h3>Results and run index</h3>
+              <p>All 33 attempts, including outcomes, elapsed times, session IDs and archive paths.</p>
+            </div>
+            <a class="button" href="runs.csv" download aria-label="Download results and run index as CSV">CSV <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+          </li>
+          <li>
+            <div>
+              <h3>GPT-6.3 Astra configuration</h3>
+              <p>Run 01 includes one attempt at each of the four tasks. Add your own Codex account names to <code>accounts</code> and follow the <a href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/src/server/environments/minecraft_realtime/README.md#run-an-experiment">setup guide</a>.</p>
+            </div>
+            <a class="button" href="run_config.yaml" download aria-label="Download the GPT-6.3 Astra Run 01 YAML configuration">YAML <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+          </li>
+          <li id="archive">
+            <div>
+              <h3>Run archive</h3>
+              <p>Configurations, agent logs and workspaces for all 33 attempts, including the programs discussed in the <a href="./combat/">combat analysis</a>.</p>
+              <small>4.78 GiB · tar.zst · Excludes server recordings and telemetry</small>
+            </div>
+            <a class="button" href="https://www.dropbox.com/scl/fi/ixd1081b01xtg6x32ma61/minecraft-experiments.tar.zst?rlkey=1oc4lkwcu7znfhd0oqcjtc2j9&amp;st=p42bx7if&amp;dl=0" aria-label="Open the Minecraft run archive on Dropbox">Dropbox <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg></a>
+          </li>
+        </ul>
       </section>
     </article>
   </main>

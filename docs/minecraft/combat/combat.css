@@ -9,6 +9,14 @@
 .contents nav { color: var(--link); }
 .study-header { grid-template-columns: 46fr 50fr; gap: 4%; }
 .study-header p + p { margin-top: .85em; }
+.study-header p a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: #dabeb3;
+  text-underline-offset: .21em;
+}
+.study-header p a:hover { text-decoration-color: currentColor; }
+.study-header figcaption span { display: block; margin-top: .5rem; }
 .study strong { color: var(--ink); font-weight: 630; }
 .study section {
   margin-top: 3rem;
@@ -35,11 +43,14 @@ blockquote {
   color: var(--ink);
 }
 code { font-size: .92em; overflow-wrap: anywhere; }
+#limits .run-ref { display: inline-block; }
+#limits ul { margin-top: .85em; max-width: 78ch; padding-left: 1.35em; }
+#limits li + li { margin-top: .6em; }
 details { margin-top: 1.35rem; font-size: 1rem; }
 details a, summary { color: var(--link); font-weight: 600; }
 summary { cursor: pointer; }
 details a { text-decoration: underline; text-underline-offset: .2em; }
-.pair, .three {
+.pair, .three, .sequence {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.35rem;
@@ -47,8 +58,11 @@ details a { text-decoration: underline; text-underline-offset: .2em; }
   margin-block: 1.7rem;
 }
 .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sequence { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pair h3 { margin-top: 0; }
-figure a { display: block; cursor: zoom-in; }
+.pair h3 + figure { margin-top: .9rem; }
+#ghast .pair p:first-child { margin-top: 0; }
+figure > a { display: block; cursor: zoom-in; }
 figure img { width: 100%; border-radius: .5rem; }
 figcaption { margin-top: .6rem; font-size: .92rem; line-height: 1.5; }
 
@@ -65,7 +79,7 @@ td, th {
   vertical-align: top;
 }
 th { color: var(--ink); white-space: nowrap; font-weight: 620; }
-tbody th { font-family: ui-monospace, monospace; font-weight: 500; }
+tbody th { font-weight: 500; }
 td:nth-child(2) { white-space: nowrap; }
 td:last-child, th:last-child { padding-right: 0; text-align: right; }
 td span { display: none; }
@@ -97,13 +111,16 @@ dialog p { margin-top: .65rem; font-size: .92rem; }
 dialog :focus-visible { outline: 2px solid white; }
 body:has(dialog[open]) { overflow: hidden; }
 
+@media (max-width: 64rem) {
+  .sequence { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 56rem) {
   .study-header { grid-template-columns: 1fr; gap: 1.5rem; margin-top: 1rem; }
   .study section { font-size: 1rem; }
-  .pair, .three { gap: 1rem; }
+  .pair, .three, .sequence { gap: 1rem; }
 }
 @media (max-width: 48rem) {
-  .pair, .three { grid-template-columns: 1fr; gap: 1.5rem; }
+  .pair, .three, .sequence { grid-template-columns: 1fr; gap: 1.5rem; }
   .study section { padding-top: 1.85rem; margin-top: 2.25rem; }
   table, tbody { display: block; }
   thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
@@ -127,4 +144,32 @@ body:has(dialog[open]) { overflow: hidden; }
   .site-header, .contents, footer { display: none; }
   .study-header, figure, tr { break-inside: avoid; }
   .study section { padding-top: 1rem; margin-top: 1.5rem; }
+}
+
+.run-ref {
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #dabeb3;
+  text-underline-offset: .21em;
+}
+.run-ref:hover { text-decoration-color: currentColor; }
+#source { width: min(92vw, 41rem); padding: 1.65rem; background: var(--paper); color: var(--body); }
+#source form { float: right; }
+#source button { font-size: .91rem; color: var(--link); font-weight: 580; padding: .2rem 0; }
+#source button:hover { text-decoration: underline; }
+#source :focus-visible { outline-color: var(--link); }
+#source h2 { margin: .55rem 0; font-size: clamp(1.55rem, 5vw, 2rem); }
+#source section { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1.2rem; }
+#source h3 { margin: 0 0 .6rem; font-size: 1.08rem; }
+#source div { gap: .7rem; padding: .72rem .9rem; border-radius: .35rem; background: #eeede7; }
+#source code { color: var(--ink); }
+#source p { font-size: .95rem; }
+#source .files { margin-top: 1.35rem; }
+#source a { display: inline-flex; align-items: center; gap: .35em; font-weight: 600; text-decoration: none; color: var(--link); }
+#source a:hover { text-decoration: underline; }
+@media(max-width:40rem) {
+  #source { padding: 1.15rem; }
+  #source p { padding-inline: 0; }
+  #source div { flex-wrap: wrap; }
 }
