@@ -10,7 +10,8 @@
   <meta property="og:title" content="Can Environment-Agnostic Agents Solve ARC-AGI-3 from Warped and Noisy Images? | EnvTraverse">
   <meta property="og:description" content="Can an agent still solve visual puzzles when the board is warped and noisy? See the study and the images the agent recovered.">
   <meta property="og:url" content="https://astroseger.github.io/envtraverse/warped-images/">
-  <meta property="og:image" content="https://astroseger.github.io/envtraverse/assets/warped-images.webp">
+  <meta property="og:image" content="https://astroseger.github.io/envtraverse/assets/figure-3.jpg">
+  <meta property="og:image:alt" content="Three views of a warped ARC-AGI-3 board with increasing Gaussian pixel noise from left to right.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../assets/agent.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
@@ -54,7 +55,20 @@
             </a>
           </div>
         </div>
-        <img src="../assets/warped-images.webp" width="1860" height="846" alt="">
+        <figure class="noise-comparison" id="figure-3">
+          <a href="../assets/figure-3.jpg" aria-label="Open Figure 3 at full resolution">
+            <img src="../assets/figure-3.jpg" width="3120" height="1056"
+                 alt="From left to right, a warped grid of yellow tiles becomes faint and then nearly disappears in the noise.">
+          </a>
+          <figcaption>
+            <span class="noise-levels">
+              <span>σ = 120</span>
+              <span>σ = 360</span>
+              <span>σ = 1200</span>
+            </span>
+            Figure 3 · Strong nonlinear warping with increasing Gaussian pixel noise
+          </figcaption>
+        </figure>
       </header>
 
       <section class="abstract">
@@ -94,18 +108,19 @@
           </a>
           <a href="../assets/figure-4/Fig4b_level6walkway_now_grid_5.png">
             <img src="../assets/figure-4/Fig4b_level6walkway_now_grid_5.png" alt="A pale walkway and colored patches emerge against a blue background under a coordinate grid." width="640" height="640">
-            (b) Processed view 1 <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
+            (b) Agent’s processed view 1 <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
           </a>
           <a href="../assets/figure-4/Fig4c_level6walkway_map_grid_5.png">
             <img src="../assets/figure-4/Fig4c_level6walkway_map_grid_5.png" alt="A clearer gridded map shows the bends of the walkway and green, orange and pink markers." width="640" height="640">
-            (c) Processed view 2 <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
+            (c) Agent’s processed view 2 <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
           </a>
         </div>
         <figcaption>
-          <strong>Figure 4.</strong> Level 6 of <code>lf52</code> under strong nonlinear warping and noise (σ = 1200).
-          The environment supplied the raw observation in (a). During the same run, the agent
-          denoised and unwarped images and added the coordinate grids seen in (b) and (c).
-          The <a href="https://zenodo.org/records/24021388">run archive</a> includes the agent’s workspace.
+          <strong>Figure 4.</strong> Raw and processed views of <code>lf52</code> under strong nonlinear warping
+          and Gaussian noise (σ = 1200). The environment supplied the raw observation in (a) during level 6.
+          <strong>The agent created the images in (b) and (c)</strong> during the same run.
+          It wrote its own scripts to denoise and unwarp the images and added the coordinate grids.
+          The <a href="https://zenodo.org/records/24021388">run archive</a> includes the agent’s scripts and images.
         </figcaption>
       </figure>
     </article>

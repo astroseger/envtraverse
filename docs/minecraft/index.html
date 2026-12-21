@@ -3,17 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Experiments with Real-Time Minecraft | EnvTraverse</title>
-  <meta name="description" content="An upcoming EnvTraverse experiment in Minecraft survival, where the world keeps running while the agent thinks.">
+  <title>Can a slow language model develop its own reflexes? | Minecraft · EnvTraverse</title>
+  <meta name="description" content="In 33 real-time Minecraft attempts, we studied how a coding agent wrote programs to deflect fireballs and built traps to buy itself time.">
   <link rel="canonical" href="https://astroseger.github.io/envtraverse/minecraft/">
   <meta property="og:type" content="article">
-  <meta property="og:title" content="Experiments with Real-Time Minecraft | EnvTraverse">
-  <meta property="og:description" content="An upcoming EnvTraverse experiment in Minecraft survival, where the world keeps running while the agent thinks.">
+  <meta property="og:title" content="Can a slow language model develop its own reflexes?">
+  <meta property="og:description" content="In real-time Minecraft, the agent wrote code to track fireballs and time its swings. With GPT-6.3 Astra, it completed all 12 attempts across four tasks on one map.">
   <meta property="og:url" content="https://astroseger.github.io/envtraverse/minecraft/">
-  <meta property="og:image" content="https://astroseger.github.io/envtraverse/assets/minecraft.webp">
+  <meta property="og:image" content="https://astroseger.github.io/envtraverse/minecraft/nether-hunts.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="GPT-6.3 Astra completed four Minecraft hunts on Normal difficulty, each from a fresh start. One finished within 24 hours and all four within 60 hours.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../assets/agent.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="minecraft.css">
+  <script src="results.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -36,24 +41,162 @@
     </div>
   </header>
 
-  <main class="wrap" id="main">
-    <article class="study">
-      <a class="text-link" href="../#projects">
-        <svg class="back" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg> All projects
-      </a>
-      <header class="study-header">
-        <div>
-          <span class="label">Coming soon</span>
-          <h1>Experiments with <span class="term">Real-Time</span> Minecraft</h1>
-          <p>The agent sees the game through screenshots and acts through keyboard and mouse controls. The world keeps running while the agent thinks.</p>
-          <div class="actions">
-            <a class="button primary" href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/minecraft_realtime/">
-              Minecraft environment <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
+  <main id="main" class="wrap">
+    <article>
+      <header class="opening">
+        <div class="intro">
+          <span class="label">Real-time Minecraft · Preliminary results</span>
+          <h1>Can a slow language model develop its own reflexes?</h1>
+          <p>An agent may not need to think as fast as it needs to act. A relatively slow but capable agent could develop and coordinate faster subagents that perceive and react on its behalf. This idea is particularly relevant to robotics, where the world keeps moving while a language model thinks.</p>
+          <p>We explored this idea in real-time Minecraft. Our <a href="../#protocol">environment-agnostic agent</a> played using only the screen, keyboard and mouse.</p>
+          <p>With <strong>GPT-6.3 Astra</strong>, the agent succeeded in <strong>12 of 12 attempts</strong> across four tasks on one map. Every attempt started from scratch. To kill a blaze, for example, the agent had to gather resources, build a Nether portal, locate a Nether fortress and figure out how to survive the encounter.</p>
+          <div class="author">Sergey Rodionov <span>·</span> SingularityNET</div>
+        </div>
+        <div class="feature">
+          <p class="trend">
+            Our Minecraft results suggest that language models may be rapidly improving at <span class="term">real-time tasks.</span>
+            <a href="#comparison">Compare the three models <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+          </p>
+          <figure class="replay">
+            <div class="movie">
+              <video width="960" height="540" playsinline controls preload="metadata" poster="frames/24859814-34351.jpg"
+                     src="deflection.mp4" aria-describedby="cliptext" aria-label="A Minecraft ghast fight from the agent’s screen">
+                <a href="deflection.mp4">Watch the final 14 seconds of the fight</a>
+              </video>
+              <button class="play" hidden>
+                <span><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1L15 8 3 15Z"/></svg> Watch the fight · 14s</span>
+              </button>
+            </div>
+            <figcaption id="cliptext"><strong>27 hours into the hunt. One heart left. Empty inventory.</strong> The agent wrote code to track incoming fireballs and time the swing that sent one back, killing the ghast.</figcaption>
+            <div class="video-note">
+              <span>Recorded by the agent · Real time</span>
+              <a href="encounter.mp4" id="switch">Play full 39s</a>
+            </div>
+          </figure>
+        </div>
+      </header>
+
+      <section class="fights" id="fights">
+        <h2>How the agent fought</h2>
+        <p>The agent started with no Minecraft-specific code and had no internet access. It could observe the game only through the screen. It wrote programs to react quickly and built structures that made fast reactions less necessary.</p>
+        <div class="cases">
+          <div>
+            <a href="./combat/#ghast">
+              <img src="frames/24859814-33653.jpg" width="960" height="540" alt="An incoming fireball growing in front of a ghast.">
+              <h3>Tracking a fireball <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg></h3>
             </a>
+            <p>The agent measured the delay between a click and a visible change. Its program watched the flame grow and timed 12 swings in 34 seconds without a new model call for each swing.</p>
+          </div>
+          <div>
+            <a href="./combat/#enderman">
+              <img src="frames/06708cdf-swing1a.jpg" width="960" height="540" alt="An Enderman in a boat outside the agent’s low shelter.">
+              <h3>Trapping an Enderman <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg></h3>
+            </a>
+            <p>In another run, the agent placed four boats around a low shelter. When an Enderman got caught, the agent could attack with an axe from under the roof.</p>
+          </div>
+          <div>
+            <a href="./combat/#blaze">
+              <img src="frames/0e01edc8-000002587051.jpg" width="960" height="540" alt="A narrow slot in the fortress wall with a blaze just visible.">
+              <h3>Building cover <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg></h3>
+            </a>
+            <p>The agent narrowed an opening with a cobblestone slab. From behind that cover, it swung an axe through the gap three times to kill a blaze.</p>
           </div>
         </div>
-        <img src="../assets/minecraft.webp" width="1860" height="846" alt="">
-      </header>
+        <a class="text-link" href="./combat/">Read the combat analysis <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+      </section>
+
+      <section id="setup">
+        <h2>How the experiment worked</h2>
+        <div class="steps">
+          <div>
+            <h3>One goal per attempt</h3>
+            <p>Each attempt began empty-handed on a fresh copy of the same Minecraft Survival map. We used Normal difficulty, allowed respawns and gave the agent up to five real days.</p>
+          </div>
+          <div>
+            <h3>The agent decides when to look</h3>
+            <p>EnvTraverse continually updates an image of the screen. The agent and its programs choose when to read it and send keyboard and mouse inputs. Minecraft keeps running while the model thinks.</p>
+          </div>
+          <div>
+            <h3>The server checks the result</h3>
+            <p>A separate evaluator checks whether the player crafted the item or received credit for the kill. It reads the game’s internal state, which the agent can’t access.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="highlight" id="comparison">
+        <h2>Are language models getting better at operating in real time?</h2>
+        <div>
+          <p>In our experiments, GPT-6 Astra recorded no successful ghast hunts. GPT-6.2 Astra completed one ghast hunt and one blaze hunt in five attempts. <strong>GPT-6.3 Astra completed all four hunts.</strong> These preliminary results suggest that the ability of language models to operate in real-time environments may be improving rapidly.</p>
+          <p class="note">Two ghast hunts were still unfinished when we collected the results, one with GPT-6 Astra and one with GPT-6.2 Astra.</p>
+        </div>
+        <a class="text-link" href="#results">Compare all 33 attempts <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+      </section>
+
+      <section id="results" class="comparison">
+        <div>
+          <h2>Three models, one map</h2>
+          <p>All three models succeeded on every attempt to craft a diamond pickaxe or kill an Enderman. Median crafting time fell from <strong>4h 14m</strong> with GPT-6 Astra to <strong>2h 47m</strong> with GPT-6.2 Astra and <strong>44m</strong> with GPT-6.3 Astra.</p>
+          <p>Ghast and blaze hunts required entering the Nether. After 24 hours, GPT-6.3 Astra had finished one of four hunts. Another ended 80 seconds later. <strong>By hour 60, it had finished all four.</strong></p>
+          <p class="note" id="hint" hidden>Select an elapsed time to see how far the same runs had progressed.</p>
+          <a class="text-link" href="runs.csv" download>All 33 attempts (CSV) <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+        </div>
+        <div>
+          <div class="cutoffs" role="group" aria-label="Show goals reached within this many hours" hidden>
+            <button value="1" aria-pressed="false">1h</button>
+            <button value="10" aria-pressed="false">10h</button>
+            <button value="24" aria-pressed="false">24h</button>
+            <button value="48" aria-pressed="false">48h</button>
+            <button value="60" aria-pressed="false">60h</button>
+            <button value="120" aria-pressed="true">120h</button>
+          </div>
+          <table aria-describedby="outcomes">
+            <caption aria-live="polite">Goals reached within <span id="hours">120 hours</span> / attempts</caption>
+            <thead>
+              <tr>
+                <th scope="col">Goal</th>
+                <th scope="col" data-model="gpt-6-astra">GPT-6 <span>Astra</span></th>
+                <th scope="col" data-model="gpt-6.2-astra">GPT-6.2 <span>Astra</span></th>
+                <th scope="col" data-model="gpt-6.3-astra">GPT-6.3 <span>Astra</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-task="kill_ghast">
+                <th scope="row">Kill a ghast</th><td>0/2</td><td>1/3</td><td>2/2</td>
+              </tr>
+              <tr data-task="kill_blaze">
+                <th scope="row">Kill a blaze</th><td>—</td><td>1/2</td><td>2/2</td>
+              </tr>
+              <tr data-task="kill_enderman">
+                <th scope="row">Kill an Enderman</th><td>3/3</td><td>3/3</td><td>3/3</td>
+              </tr>
+              <tr data-task="craft_diamond_pickaxe">
+                <th scope="row">Craft a diamond pickaxe</th><td>4/4</td><td>4/4</td><td>5/5</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="note" id="outcomes">The dash means no recorded attempt. Two ghast runs were unfinished when we collected these results, one each for GPT-6 and GPT-6.2. Both count as attempts without a recorded success. One GPT-6.2 ghast run ended in a disconnect.</p>
+        </div>
+      </section>
+
+      <section class="endnote" id="methods">
+        <h2>What could this mean for robotics?</h2>
+        <div>
+          <p>In our experiments, the agent developed its own reflexes by writing programs. But programming is only one possibility. Could a language model also train specialized subagents through reinforcement learning, evaluate their performance and coordinate them to solve complex real-time tasks?</p>
+          <p>This is the direction we are particularly interested in exploring for robotics.</p>
+          <details>
+            <summary>Methods and limitations</summary>
+            <p>Earlier models wrote controllers too, including in runs that timed out. We still need to test how much the differences come from combat, navigation, preparation or recovery after death. These results cover one map and a small number of attempts.</p>
+            <p>We used Minecraft Java Edition 1.21.1, seed 123456, at 960 × 540 pixels. The render cap was 20 fps, with a target capture rate of 30 fps. The server archived one frame per second. The video uses the more frequent images the agent saved during run <code>24859814</code>, preserving their recorded timing.</p>
+            <p>We ran the EnvTraverse <a href="../scaffolding/">stop-and-report</a> Codex agent with maximum reasoning effort. The first batches for GPT-6 and GPT-6.2 used Codex 0.170.0. The remaining runs used 0.177.4. The agent had no in-game debug screen, game commands or internet access.</p>
+            <p>Our <a href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/analysis_scripts/minecraft_realtime/analysis_v1.py">analysis script</a> reads the server’s verdicts. Times are elapsed seconds from the start of play. Deaths, actions and kills cover the recorded session. The CSV reports weighted token costs in millions.</p>
+            <p>The time selector shows observed progress during five-day attempts. An agent told it had less time might choose another strategy. These runs cannot isolate the effect of the model version or show how the same approach would work on a physical robot.</p>
+          </details>
+          <div class="actions">
+            <a class="button primary" href="./combat/">Explore the evidence <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+            <a class="button" href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/minecraft_realtime/">Environment code <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg></a>
+          </div>
+        </div>
+      </section>
     </article>
   </main>
 

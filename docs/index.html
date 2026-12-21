@@ -57,9 +57,8 @@
       <h2><svg aria-hidden="true"><use href="./assets/icons.svg#folder"/></svg>Research projects</h2>
       <div class="projects">
         <a class="project" href="./scaffolding/">
-          <img src="./assets/scaffolding.webp" width="1860" height="846" alt="">
+          <img src="./assets/scaffolding.webp" width="1859" height="846" alt="">
           <div class="project-info">
-            <span class="label">arXiv</span>
             <h3>Improving Environment-Agnostic Coding Agents: The Role of Scaffolding</h3>
             <svg aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg>
           </div>
@@ -67,7 +66,6 @@
         <a class="project" href="./warped-images/">
           <img src="./assets/warped-images.webp" width="1860" height="846" alt="">
           <div class="project-info">
-            <span class="label">Research Square</span>
             <h3>Can Environment-Agnostic Agents Solve <span class="term">ARC-AGI-3</span> from Warped and Noisy Images?</h3>
             <svg aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg>
           </div>
@@ -75,7 +73,6 @@
         <a class="project" href="./minecraft/">
           <img src="./assets/minecraft.webp" width="1860" height="846" alt="">
           <div class="project-info">
-            <span class="label">Coming soon</span>
             <h3>Experiments with <span class="term">Real-Time</span> Minecraft</h3>
             <svg aria-hidden="true"><use href="./assets/icons.svg#arrow"/></svg>
           </div>
@@ -112,71 +109,42 @@
         <ul>
           <li>
             <h3>Real-time Minecraft</h3>
-            <p>Survival tasks in a world that keeps running while the agent thinks.</p>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/minecraft_realtime/">Minecraft adapter</a>
-          </li>
-          <li>
-            <h3>ARC-AGI-3</h3>
-            <p>Eight visual puzzle adapters with different task descriptions, observations, and controls.</p>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/arc3/">Standard</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/arc3_minimal_all/">Text and images</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/arc3_minimal_ascii/">ASCII</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/arc3_minimal_png/">PNG</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/arc3_minimal_raw/">Raw JSON</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/arc3_minimal_img_wnoise3/">Warp and noise</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/arc3_minimal_img_wnoise3_whighlight2/">Cursor feedback</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/arc3_minimal_img_wnoise4/">Rotation</a>
-          </li>
-          <li>
-            <h3>AGI Maze</h3>
-            <p>Collect treasure and find the exit using text observations.</p>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/agimaze_single/">Single maze</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/agimaze_set_v1/">Maze sequence</a>
+            <p>Craft a wooden pickaxe or defeat a zombie in a world that keeps running while the agent thinks.</p>
           </li>
           <li>
             <h3>Terminal-Bench</h3>
-            <p>Command-line tasks with an independent verifier.</p>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/terminal_bench/">Terminal adapter</a>
+            <p>Command-line tasks from versions 2.1, 3.0, and 4.0, as well as Terminal-Bench-Science 0.1.</p>
           </li>
           <li>
-            <h3>Counter</h3>
-            <p>A minimal example for building a new environment.</p>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/example/">Example adapter</a>
+            <h3>ARC-AGI-3</h3>
+            <p>Different versions of the environment present the same puzzles as text, clear images, or warped and noisy images.</p>
+          </li>
+          <li>
+            <h3>AGI Maze</h3>
+            <p>Navigate individual mazes or sequences of mazes using textual observations.</p>
           </li>
         </ul>
-        <a class="text-link" href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/server/environments/#add-an-environment">Add an environment <svg aria-hidden="true"><use href="./assets/icons.svg#external"/></svg></a>
       </section>
 
       <section id="agents">
         <h2>Agents</h2>
+        <p>EnvTraverse includes agents built with <strong>Codex</strong>, <strong>FreeHand</strong>, and <strong>OpenCode</strong>. Each has two main variants.</p>
         <ul>
           <li>
-            <h3>Codex</h3>
-            <p>The baseline agent and three variants that change when the agent returns control to the runner.</p>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/agent_v1/">Baseline</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/agent_v1_01_wstop/">Stop-and-report</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/agent_v1_07_wstop2/">Stop v2</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/agent_v1_08_wstop3/">Stop v3</a>
+            <h3>Baseline</h3>
+            <p>The agent is asked to keep working until it completes the task.</p>
           </li>
           <li>
-            <h3>OpenCode</h3>
-            <p>Agents that run through OpenCode with the same environment-agnostic client.</p>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/opencode_agent_v1/">Baseline</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/opencode_agent_v1_08_wstop3/">Stop v3</a>
-          </li>
-          <li>
-            <h3>FreeHand</h3>
-            <p>FreeHand runs the baseline agent and a variant that stops after repeated reminders yield no new actions.</p>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/freehand_agent_v1/">Baseline</a>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/freehand_agent_v1_08_wstop3/">Stop v3</a>
-          </li>
-          <li>
-            <h3>ARC-AGI-3 comparison agent</h3>
-            <p>This test agent includes game-specific reset logic for comparison with the environment-agnostic agents.</p>
-            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/test_arc3_agent_v1_02_wstop_wreset/">Controlled_RESET</a>
+            <h3>Stop-and-report</h3>
+            <p>The agent is asked to pause and explain when it is unsure how to proceed. The run can then resume automatically.</p>
           </li>
         </ul>
-        <a class="text-link" href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/#integrate-an-agent">Add an agent <svg aria-hidden="true"><use href="./assets/icons.svg#external"/></svg></a>
+        <section class="get-started">
+          <h3>Run an experiment</h3>
+          <p>The supplied configurations use OpenAI models. Choose an
+            <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/run_config_examples/">example configuration</a>
+            and follow the <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/docs/running/">setup guide</a>.</p>
+        </section>
       </section>
     </div>
   </main>

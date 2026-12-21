@@ -140,8 +140,8 @@ nav { gap: clamp(1.3rem, 3.1vw, 3rem); font-size: .98rem; font-weight: 520; }
   display: grid;
   grid-template-columns: 1fr auto;
   align-content: start;
-  align-items: center;
-  gap: .68rem .5rem;
+  align-items: start;
+  gap: .5rem;
   padding: clamp(1.1rem, 1.65vw, 1.5rem);
 }
 .label {
@@ -154,11 +154,8 @@ nav { gap: clamp(1.3rem, 3.1vw, 3rem); font-size: .98rem; font-weight: 520; }
   letter-spacing: .07em;
 }
 .label::before { content: ""; width: .53rem; height: .53rem; background: var(--accent); }
-.project:nth-child(2) .label::before { background: #8445de; }
-.project:nth-child(3) .label::before { background: #51912e; }
-.project-info svg { grid-area: 1 / 2; color: var(--ink); width: 1.35rem; height: 1.35rem; }
+.project-info svg { margin-top: .2rem; color: var(--ink); width: 1.35rem; height: 1.35rem; }
 .project h3 {
-  grid-column: 1 / -1;
   font-size: clamp(1.13rem, 1.6vw, 1.42rem);
   line-height: 1.32;
   text-wrap: pretty;
@@ -184,21 +181,22 @@ nav { gap: clamp(1.3rem, 3.1vw, 3rem); font-size: .98rem; font-weight: 520; }
   font: bold 1.25rem/1.15 ui-monospace, monospace;
   color: var(--link);
 }
-.protocol li p, .catalog li p { margin-top: .35rem; }
+.protocol li p, .catalog h3 + p { margin-top: .35rem; }
 .catalog { gap: 7%; }
 .catalog section:target h2 { color: var(--link); }
-.catalog ul { margin-top: 1.5rem; }
-.catalog li { padding-block: 1.25rem; border-top: 1px solid var(--line); }
-.catalog li a, figcaption a, .protocol p a {
+.catalog ul, .catalog h2 + p { margin-top: 1.5rem; }
+.catalog strong { color: var(--ink); font-weight: 650; }
+.catalog li, .get-started { padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.catalog li { padding-bottom: 1.25rem; }
+.catalog a, figcaption a, .protocol p a {
   font-weight: 530;
   color: var(--link);
   text-decoration: underline;
   text-decoration-color: #dabeb3;
   text-underline-offset: .21em;
 }
-.catalog li a, figcaption a { display: inline-block; font-size: .95rem; }
-.catalog li a { margin: .32rem 1rem 0 0; }
-.catalog li a:hover, figcaption a:hover, .protocol p a:hover { text-decoration-color: currentColor; }
+figcaption a { display: inline-block; font-size: .95rem; }
+.catalog a:hover, figcaption a:hover, .protocol p a:hover { text-decoration-color: currentColor; }
 footer { gap: 1.5rem; padding-block: 2rem; font-size: .9rem; }
 footer span { color: var(--ink); margin-right: auto; gap: .55rem; font-weight: 640; }
 
@@ -221,8 +219,16 @@ footer span { color: var(--ink); margin-right: auto; gap: .55rem; font-weight: 6
 .study-header .label::before { background: #51912e; }
 .study-header p { margin-top: 1.3rem; font-size: 1.12rem; }
 .study-header strong { color: var(--ink); font-weight: 600; }
-.study-header img { border-radius: .85rem; aspect-ratio: 1.6; object-fit: cover; }
-.abstract, figure {
+.study-header > img { border-radius: .85rem; aspect-ratio: 1.6; object-fit: cover; }
+.noise-comparison a { display: block; cursor: zoom-in; }
+.noise-comparison figcaption { margin-top: .3rem; font-size: .9rem; text-align: center; text-wrap: balance; }
+.noise-levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 1rem;
+  font-size: .95rem;
+}
+.abstract, .study > figure {
   margin-top: 4rem;
   padding-top: 3rem;
   border-top: 1px solid var(--line);
@@ -262,11 +268,10 @@ figcaption { margin: 1.6rem auto 0; max-width: 53rem; }
   .project img { width: 42%; object-fit: cover; }
   .project-info { flex: 1; align-content: center; padding: 1.4rem; }
   .protocol, .catalog { grid-template-columns: 1fr; gap: 2.5rem; }
-  .catalog .text-link { margin-top: .55rem; }
   .study-header, .abstract { grid-template-columns: 1fr; gap: 1.5rem; }
   .study-header h1 { font-size: clamp(2rem, 6.5vw, 3rem); }
-  .study-header img { aspect-ratio: auto; }
-  .abstract, figure { margin-top: 2.5rem; padding-top: 2.5rem; }
+  .study-header > img { aspect-ratio: auto; }
+  .abstract, .study > figure { margin-top: 2.5rem; padding-top: 2.5rem; }
   .abstract .text-link { margin-top: .7rem; }
   .panels { gap: 1rem; font-size: .9rem; }
 }
