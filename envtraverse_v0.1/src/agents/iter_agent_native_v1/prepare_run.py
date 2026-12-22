@@ -64,7 +64,7 @@ def prepare_run(
             AgentMount(runtime, "/home/user/run"),
         ],
         environment={
-            "LLM_PROVIDER": "chatgpt", "LLM_MODEL": model, "REASONING_EFFORT": effort,
+            "LLM_BACKEND": "chatgpt", "LLM_MODEL": model, "REASONING_EFFORT": effort,
             "TOOL_CHOICE": "required",
             "DYNAMIC_TIMEOUT": str(dynamic_timeout), "INIT_WAIT": "0",
         },

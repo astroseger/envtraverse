@@ -68,8 +68,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Share Ubuntu's scientific packages with Iter's virtual environment.
-ARG ITER_COMMIT=8736a9e2941740f316ac82cecde23f55513ccfe5
-RUN git clone --single-branch --branch chatgpt-subscription https://github.com/astroseger/iter.git /opt/iter \
+ARG ITER_COMMIT=cba9f383e51ed73abae7a9ea2fa34a286108cf13
+RUN git clone --single-branch --branch chatgpt-subscription-pr https://github.com/astroseger/iter.git /opt/iter \
     && git -C /opt/iter checkout --detach "${ITER_COMMIT}" \
     && test "$(git -C /opt/iter rev-parse HEAD)" = "${ITER_COMMIT}" \
     && rm -rf /opt/iter/.git \

@@ -1,11 +1,11 @@
 FROM python:3.12-slim-bookworm
 
 # Keep this in sync with src/agents/iter_agent_native_v1/Dockerfile.
-ARG ITER_COMMIT=8736a9e2941740f316ac82cecde23f55513ccfe5
+ARG ITER_COMMIT=cba9f383e51ed73abae7a9ea2fa34a286108cf13
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates git \
     && rm -rf /var/lib/apt/lists/* \
-    && git clone --single-branch --branch chatgpt-subscription https://github.com/astroseger/iter.git /opt/iter \
+    && git clone --single-branch --branch chatgpt-subscription-pr https://github.com/astroseger/iter.git /opt/iter \
     && git -C /opt/iter checkout --detach "${ITER_COMMIT}" \
     && test "$(git -C /opt/iter rev-parse HEAD)" = "${ITER_COMMIT}" \
     && rm -rf /opt/iter/.git \

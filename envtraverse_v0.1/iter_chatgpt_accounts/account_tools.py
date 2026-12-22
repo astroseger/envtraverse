@@ -66,21 +66,27 @@ def build_image() -> str:
 
 
 # A single provider call checks the configured model and reasoning effort.
-# Starting iter.py without a subcommand would enter the autonomous tool loop.
+# Starting iter.py would enter the autonomous tool loop.
 LIVE_CHECK = """import sys, uuid
 sys.path.insert(0, '/opt/iter')
 from chatgpt_auth import Account, ChatGPTError
 from chatgpt_provider import ChatGPT
+
+def fail(message):
+    # Reserve stdout for PING or a display-safe error. Docker owns stderr.
+    print("ITER_CHECK_ERROR", message)
+    raise SystemExit(1)
+
 try:
     client = ChatGPT(Account(), str(uuid.uuid4()), timeout=60, effort=sys.argv[2])
     response, _ = client.complete(
         sys.argv[1], '', messages=[{'role': 'user', 'content': 'Reply with exactly PING and nothing else.'}],
         tools=[], tool_choice='auto')
 except ChatGPTError as exc:
-    raise SystemExit(str(exc)) from None
+    fail(exc)
 message = response.choices[0].message
 if message.tool_calls or message.refusal or (message.content or '').strip() != 'PING':
-    raise SystemExit('Unexpected Iter check response')
+    fail("Iter did not return the expected PING.")
 print('PING')
 """
 
@@ -111,7 +117,7 @@ def run_container(account: Path, image: str, args: argparse.Namespace) -> None:
     if login:
         # The native OAuth callback listens on 127.0.0.1. Share host networking
         # only for this command so a host browser or SSH tunnel can reach it.
-        command += ["--network", "host", image, ITER_PYTHON, "/opt/iter/iter.py",
+        command += ["--network", "host", image, ITER_PYTHON, "/opt/iter/chatgpt_cli.py",
                     "login", "--no-browser", "--port", str(args.port)]
     else:
         command += [image, ITER_PYTHON, "-c", LIVE_CHECK, args.model, args.effort]
@@ -123,6 +129,11 @@ def run_container(account: Path, image: str, args: argparse.Namespace) -> None:
         raise
     if result.returncode:
         stop_container(name)
+        # Iter's ChatGPTError is safe to display. Accept only a single marked line.
+        if not login:
+            error = re.fullmatch(rb"ITER_CHECK_ERROR ([ -~]{1,1024})\r?\n?", result.stdout)
+            if error:
+                raise RuntimeError(f"Iter check failed (exit {result.returncode}). {error[1].decode()}")
         # Never forward arbitrary diagnostics, responses or headers to runner logs.
         http = re.search(rb"\bHTTP [1-5][0-9]{2}\b", result.stderr or b"")
         detail = f", {http.group().decode()}" if http else ""

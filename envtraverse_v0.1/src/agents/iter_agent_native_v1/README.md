@@ -1,7 +1,7 @@
 # Native Iter v1
 
-`iter_agent_native_v1` runs the [ChatGPT subscription branch of Iter](https://github.com/astroseger/iter/tree/chatgpt-subscription).
-The agent and account images both pin [commit 8736a9e](https://github.com/astroseger/iter/commit/8736a9e2941740f316ac82cecde23f55513ccfe5).
+`iter_agent_native_v1` runs Iter's [`chatgpt-subscription-pr` branch](https://github.com/astroseger/iter/tree/chatgpt-subscription-pr).
+The agent and account images both pin [commit cba9f38](https://github.com/astroseger/iter/commit/cba9f383e51ed73abae7a9ea2fa34a286108cf13).
 The agent image accepts a full Git commit hash in `agent_docker_build_args.ITER_COMMIT`.
 
 ## Run the counter example
@@ -36,8 +36,9 @@ request before running games. Both checks and games consume ChatGPT plan usage.
    one multiline user message containing the instructions and initial client
    output. Iter's own `prompt.txt`, tool loop, context management, memory and
    self-programming behavior remain active. The channel logs outbound messages.
-   The controller sets `TOOL_CHOICE=required` for each game, so Iter requests
-   at least one tool call per turn. A `send` or `nop` call also counts.
+   The controller selects the ChatGPT plan with `LLM_BACKEND=chatgpt` and sets
+   `TOOL_CHOICE=required`, so Iter requests at least one tool call per turn.
+   A `send` or `nop` call also counts.
 4. The server and shared controller stop the container. There is no agent
    supervisor, recovery loop, continuation prompt or stuck reminder.
    Iter can choose new work after `nop` and spend tokens until shutdown.
@@ -76,8 +77,10 @@ Use `/usr/bin/python3` explicitly to run with only the system environment.
 Within `run/<alias>/run/`, keep `agent.log` for native output and token analysis,
 `initial_prompt.md` for the full task, `messages.jsonl` for channel messages, and
 `agent_run/` for Iter's working files. Iter trims `agent_run/experience.json`
-during long runs. Each game starts with a fresh workspace. Only the account
-directory persists across games.
+during long runs. Its `transcript.txt` keeps the last 10 textual channel messages
+and successful sends in the model's context. The initial task can drop out of
+this transcript as newer messages arrive. Each game starts with fresh history,
+loop state and transcript. Only the account directory persists across games.
 
 ## Offline smoke test
 

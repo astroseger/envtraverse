@@ -13,6 +13,10 @@ ITER = Path("/opt/iter")
 PYTHON = "/opt/iter-venv/bin/python"
 CLIENT = Path("/client")
 DESCRIPTION = Path("/observations/environment_description.md")
+ITER_STATE_FILES = {
+    "experience.json", "experience.tmp", "loop_state.json", "loop_state.tmp",
+    "transcript.txt", ".transcript_state",
+}
 
 
 def prepare_workspace() -> Path:
@@ -26,7 +30,7 @@ def prepare_workspace() -> Path:
     if helpers.is_dir():
         for path in helpers.iterdir():
             target = workspace / path.name
-            if target.exists() or path.name in {"experience.json", "experience.tmp"}:
+            if target.exists() or path.name in ITER_STATE_FILES:
                 raise FileExistsError(f"Environment helper conflicts with Iter: {path.name}")
             if path.is_dir():
                 shutil.copytree(path, target)

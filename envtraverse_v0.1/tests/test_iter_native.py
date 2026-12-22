@@ -65,6 +65,11 @@ class IterNativeIntegrationTest(unittest.TestCase):
                           outputs[tool])
         self.assertIn("SUCCESS", outputs["send"])
         self.assertIn("SUCCESS", outputs["nop"])
+        transcript = (workspace / "transcript.txt").read_text()
+        self.assertIn("First line Second line α", transcript)
+        self.assertIn("[send -> user] finished", transcript)
+        self.assertIn(transcript.rstrip(), second["input"][0]["content"])
+        self.assertIn("post_task_mode", json.loads((workspace / "loop_state.json").read_text()))
         self.assertEqual(json.loads((runtime / "messages.jsonl").read_text()), {"content": "finished"})
         self.assertEqual(extract_token_counts(log), {
             "input_tokens": 10, "cached_input_tokens": 0, "output_tokens": 12,

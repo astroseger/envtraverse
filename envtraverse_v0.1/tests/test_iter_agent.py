@@ -5,6 +5,7 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -32,7 +33,7 @@ class NativeIterTest(unittest.TestCase):
         launch = self.prepare(unrelated="private-setting")
         self.assertEqual(launch.command, ["python3", "start.py", "alias"])
         self.assertEqual(launch.environment, {
-            "LLM_PROVIDER": "chatgpt", "LLM_MODEL": "gpt-6.1-sol", "REASONING_EFFORT": "high",
+            "LLM_BACKEND": "chatgpt", "LLM_MODEL": "gpt-6.1-sol", "REASONING_EFFORT": "high",
             "TOOL_CHOICE": "required",
             "DYNAMIC_TIMEOUT": "300.0", "INIT_WAIT": "0",
         })
@@ -139,12 +140,17 @@ class NativeIterTest(unittest.TestCase):
         self.assertEqual(output.getvalue(), "Client storage error\n")
         execute.assert_not_called()
 
-    def test_cannot_inherit_history_from_initial_files(self):
-        helpers = self.game / "helpers"
-        helpers.mkdir()
-        (helpers / "experience.json").write_text("[]")
-        self.prepare(helpers)
+    def test_cannot_inherit_iter_state_from_initial_files(self):
+        self.prepare()
         execute = self.setup_start()
-        with self.assertRaisesRegex(FileExistsError, "experience.json"):
-            start.main("alias")
+        for name in ("experience.json", "experience.tmp", "loop_state.json", "loop_state.tmp",
+                     "transcript.txt", ".transcript_state"):
+            with self.subTest(name=name), patch.object(start, "ROOT", self.game / name):
+                shutil.copytree(self.run, start.ROOT)
+                helpers = start.ROOT / "workspace_init"
+                helpers.mkdir()
+                (helpers / name).touch()
+                with self.assertRaises(FileExistsError) as error:
+                    start.main("alias")
+                self.assertIn(name, str(error.exception))
         execute.assert_not_called()

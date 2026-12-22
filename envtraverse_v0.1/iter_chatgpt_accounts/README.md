@@ -3,13 +3,15 @@
 Use one dedicated directory per account with Iter's native ChatGPT login. The
 scripts need Linux, Bash, Docker, Python 3.10+, `sha256sum` and `flock`. This
 folder also works standalone. Docker installs the pinned
-[Iter fork](https://github.com/astroseger/iter/tree/chatgpt-subscription)
+[Iter fork](https://github.com/astroseger/iter/tree/chatgpt-subscription-pr)
 using the same checkout as `iter_agent_native_v1`.
 
 ## Prepare an account
 
 Run these commands from `envtraverse_v0.1`. Both commands build the helper
-image if needed. Pass `--image IMAGE` to use an existing compatible Iter image.
+image if needed. Login uses Iter's standalone `/opt/iter/chatgpt_cli.py`
+inside the container. If you pass `--image IMAGE`, use an image that supports
+this login command.
 
 ```bash
 ./iter_chatgpt_accounts/prepare_account.sh iter_chatgpt_accounts/account01

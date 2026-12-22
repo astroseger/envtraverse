@@ -579,9 +579,10 @@ Use an exact version for reproducible runs.
 `freehand_agent_v1` and `freehand_agent_v1_08_wstop3` accept `FREEHAND_VERSION` (default: `0.1.5` from
 PyPI). Keep it aligned with the account tools.
 
-`iter_agent_native_v1` accepts `ITER_COMMIT`, a full Git commit hash on the
-[subscription branch](https://github.com/astroseger/iter/tree/chatgpt-subscription).
-The default matches the standalone Iter account image.
+`iter_agent_native_v1` accepts `ITER_COMMIT`, a full Git commit hash on
+[`chatgpt-subscription-pr`](https://github.com/astroseger/iter/tree/chatgpt-subscription-pr).
+The default matches the standalone Iter account image. If you override the pin,
+choose a revision that supports `LLM_BACKEND=chatgpt`.
 
 Names must match `ARG` declarations in the selected Dockerfile and values must be
 strings; quote numeric values in YAML. `USER_ID` and `GROUP_ID` are managed by the

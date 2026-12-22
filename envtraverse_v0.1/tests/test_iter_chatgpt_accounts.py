@@ -36,6 +36,10 @@ if args[0] == "run":
         assert profile.read_text() == "synthetic-secret"
         if os.environ.get("TEST_DELAY"):
             time.sleep(5)
+        if os.environ.get("TEST_CHECK_ERROR"):
+            print("ITER_CHECK_ERROR", os.environ["TEST_CHECK_ERROR"])
+            print("synthetic-secret", file=sys.stderr)
+            sys.exit(1)
         if os.environ.get("TEST_FAILURE"):
             print("HTTP 429 synthetic-secret", file=sys.stderr)
             sys.exit(1)
@@ -72,7 +76,7 @@ class IterAccountsTest(unittest.TestCase):
     def test_account_and_agent_images_pin_the_same_commit(self):
         def pin(dockerfile):
             contents = dockerfile.read_text()
-            self.assertIn("--branch chatgpt-subscription https://github.com/astroseger/iter.git", contents)
+            self.assertIn("--branch chatgpt-subscription-pr https://github.com/astroseger/iter.git", contents)
             return re.search(r"ARG ITER_COMMIT=([a-f0-9]{40})", contents)[1]
         self.assertEqual(pin(SCRIPTS / "Dockerfile"), pin(ROOT / "src/agents/iter_agent_native_v1/Dockerfile"))
 
@@ -81,7 +85,7 @@ class IterAccountsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.account.stat().st_mode & 0o777, 0o700)
         command = self.commands()[-1]
-        self.assertEqual(command[-6:], [tools.ITER_PYTHON, "/opt/iter/iter.py", "login", "--no-browser", "--port", "1544"])
+        self.assertEqual(command[-6:], [tools.ITER_PYTHON, "/opt/iter/chatgpt_cli.py", "login", "--no-browser", "--port", "1544"])
         self.assertIn("host", command)
         self.assertNotEqual(self.call("prepare").returncode, 0)
         self.assertEqual(self.call("prepare", "--resume").returncode, 0)
@@ -96,15 +100,36 @@ class IterAccountsTest(unittest.TestCase):
             self.assertNotIn("OPENAI_API_KEY", " ".join(command))
             self.assertEqual(command[-6:], ["pinned", tools.ITER_PYTHON, "-c", tools.LIVE_CHECK, "gpt-test", "minimal"])
 
+    def test_check_shows_iter_error_without_other_container_output(self):
+        self.assertEqual(self.call("prepare").returncode, 0)
+        reason = ("ChatGPT request failed (subscription_sharing_usage_limit_exceeded). "
+                  "Check your ChatGPT usage at https://chatgpt.com/settings/usage.")
+        result = self.call("check", TEST_CHECK_ERROR=reason)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn(reason, result.stderr)
+        self.assertNotIn("Check the account grant", result.stderr)
+
     def test_unexpected_responses_timeout_and_errors_fail_safely(self):
         self.assertEqual(self.call("prepare").returncode, 0)
         self.assertNotEqual(self.call("check", TEST_RESPONSE="synthetic-secret").returncode, 0)
+        self.assertNotEqual(self.call("check", TEST_CHECK_ERROR="bad output\nsynthetic-secret").returncode, 0)
         result = self.call("check", TEST_FAILURE="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("HTTP 429", result.stderr)
         self.assertEqual(self.call("check", "--timeout", "0.2", TEST_DELAY="1").returncode, 124)
         launched, stopped = self.commands()[-2:]
         self.assertEqual(stopped, ["rm", "--force", launched[launched.index("--name") + 1]])
+
+    @unittest.skipUnless(os.getenv("ITER_ACCOUNTS_TEST_IMAGE"), "set ITER_ACCOUNTS_TEST_IMAGE for offline Docker test")
+    def test_login_cli_in_docker(self):
+        result = subprocess.run([
+            "docker", "run", "--rm", "--pull=never", "--network", "none",
+            os.environ["ITER_ACCOUNTS_TEST_IMAGE"], tools.ITER_PYTHON, "/opt/iter/chatgpt_cli.py", "login", "--help",
+        ], capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--no-browser", result.stdout)
+        self.assertIn("--port", result.stdout)
 
     @unittest.skipUnless(os.getenv("ITER_ACCOUNTS_TEST_IMAGE"), "set ITER_ACCOUNTS_TEST_IMAGE for offline Docker test")
     def test_native_token_rotation_and_ping_in_docker(self):
