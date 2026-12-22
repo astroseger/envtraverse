@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Can Environment-Agnostic Agents Solve ARC-AGI-3 from Warped and Noisy Images? | EnvTraverse</title>
+  <meta name="description" content="Can an agent still solve visual puzzles when the board is warped and noisy? See the study and the images the agent recovered.">
+  <link rel="canonical" href="https://astroseger.github.io/envtraverse/warped-images/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Can Environment-Agnostic Agents Solve ARC-AGI-3 from Warped and Noisy Images? | EnvTraverse">
+  <meta property="og:description" content="Can an agent still solve visual puzzles when the board is warped and noisy? See the study and the images the agent recovered.">
+  <meta property="og:url" content="https://astroseger.github.io/envtraverse/warped-images/">
+  <meta property="og:image" content="https://astroseger.github.io/envtraverse/assets/figure-3.jpg">
+  <meta property="og:image:alt" content="Three views of a warped ARC-AGI-3 board with increasing Gaussian pixel noise from left to right.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../assets/agent.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../">
+        <img src="../assets/agent.svg" alt="" width="40" height="36">EnvTraverse
+      </a>
+      <nav aria-label="Main">
+        <a href="../#projects" aria-current="true">Projects</a>
+        <a href="../#protocol">How it works</a>
+        <a href="../#environments">Environments</a>
+        <a href="../#agents">Agents</a>
+      </nav>
+      <a class="button github" href="https://github.com/astroseger/envtraverse">
+        <svg aria-hidden="true"><use href="../assets/icons.svg#github"/></svg>
+        GitHub
+        <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <article class="study">
+      <a class="text-link" href="../#projects">
+        <svg class="back" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg> All projects
+      </a>
+      <header class="study-header">
+        <div>
+          <h1>Can Environment-Agnostic Agents Solve <span class="term">ARC-AGI-3</span> from Warped and Noisy Images?</h1>
+          <p><strong>Sergey Rodionov</strong> · SingularityNET</p>
+          <div class="actions">
+            <a class="button primary" href="https://www.researchsquare.com/article/rs-11658804/v1">
+              Read on Research Square <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
+            </a>
+            <a class="button" href="https://github.com/astroseger/envtraverse/tree/main/papers/paper04/">
+              Supporting materials <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
+            </a>
+          </div>
+        </div>
+        <figure class="noise-comparison" id="figure-3">
+          <a href="../assets/figure-3.jpg" aria-label="Open Figure 3 at full resolution">
+            <img src="../assets/figure-3.jpg" width="3120" height="1056"
+                 alt="From left to right, a warped grid of yellow tiles becomes faint and then nearly disappears in the noise.">
+          </a>
+          <figcaption>
+            <span class="noise-levels">
+              <span>σ = 120</span>
+              <span>σ = 360</span>
+              <span>σ = 1200</span>
+            </span>
+            Figure 3 · Strong nonlinear warping with increasing Gaussian pixel noise
+          </figcaption>
+        </figure>
+      </header>
+
+      <section class="abstract">
+        <div>
+          <h2>Abstract</h2>
+          <a class="text-link" href="#figure-4">View Figure 4 <svg class="down" aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+        </div>
+        <div>
+          <p>We test an environment-agnostic agent's ability to solve public ARC-AGI-3 games from noisy and
+          geometrically distorted images. The agent receives all information about the board's contents
+          through images, with no textual or numerical grid representation. We apply Gaussian pixel noise
+          and random projective or nonlinear warps, sampled independently for each frame. Geometric
+          distortion makes clicking particularly difficult: the agent must infer coordinates on the
+          original, unwarped board. In additional experiments, we provided cursor feedback showing where
+          proposed board coordinates place a cursor.</p>
+          <p>For GPT-5.6-sol, geometric distortion reduced performance much more than pixel noise alone.
+          Cursor feedback partly restored performance under projective transformations and moderate
+          nonlinear warping. Under the strongest warping and noise tested in the main study, GPT-5.6-sol
+          scored only ∼15% <abbr title="Relative Human Action Efficiency">RHAE</abbr> with or
+          without cursor feedback. By contrast, the same agent with GPT-6-astra achieved a near-ceiling
+          95.44% RHAE under the same distortions, even <em>without cursor feedback</em>.</p>
+          <p>To probe the limits of GPT-6-astra, we conducted followup experiments without cursor feedback.
+          Adding random board rotation after each action to the strongest main-study setting reduced RHAE
+          only modestly. In separate experiments, extreme pixel noise under strong nonlinear warping
+          substantially reduced performance, but the agent still achieved 17.37% RHAE at the highest noise
+          level tested. Agent-created scripts and denoised, unwarped images found in its workspace suggest
+          that successful play may combine image processing with decisions under substantial uncertainty.
+          Prior exposure to the public games may also have contributed.</p>
+        </div>
+      </section>
+
+      <figure id="figure-4">
+        <div class="panels">
+          <a href="../assets/figure-4/Fig4a_step_0402_final_frame.jpg">
+            <img src="../assets/figure-4/Fig4a_step_0402_final_frame.jpg" alt="Dense multicolored noise obscures the game board." width="1008" height="1008">
+            (a) Raw observation <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
+          </a>
+          <a href="../assets/figure-4/Fig4b_level6walkway_now_grid_5.png">
+            <img src="../assets/figure-4/Fig4b_level6walkway_now_grid_5.png" alt="A pale walkway and colored patches emerge against a blue background under a coordinate grid." width="640" height="640">
+            (b) Agent’s processed view 1 <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
+          </a>
+          <a href="../assets/figure-4/Fig4c_level6walkway_map_grid_5.png">
+            <img src="../assets/figure-4/Fig4c_level6walkway_map_grid_5.png" alt="A clearer gridded map shows the bends of the walkway and green, orange and pink markers." width="640" height="640">
+            (c) Agent’s processed view 2 <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg>
+          </a>
+        </div>
+        <figcaption>
+          <strong>Figure 4.</strong> Raw and processed views of <code>lf52</code> under strong nonlinear warping
+          and Gaussian noise (σ = 1200). The environment supplied the raw observation in (a) during level 6.
+          <strong>The agent created the images in (b) and (c)</strong> during the same run.
+          It wrote its own scripts to denoise and unwarp the images and added the coordinate grids.
+          The <a href="https://zenodo.org/records/24021388">run archive</a> includes the agent’s scripts and images.
+        </figcaption>
+      </figure>
+    </article>
+  </main>
+
+  <footer class="wrap">
+    <span><img src="../assets/agent.svg" alt="" width="26" height="24">EnvTraverse</span>
+    <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1">Documentation</a>
+    <a href="https://github.com/astroseger/envtraverse/blob/main/LICENSE">MIT License</a>
+  </footer>
+</body>
+</html>
