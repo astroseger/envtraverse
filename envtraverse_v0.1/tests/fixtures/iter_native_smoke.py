@@ -34,21 +34,25 @@ elif Path(sys.argv[0]).name == "iter.py" and len(sys.argv) == 1:
         },
     }))
 
-    def respond(transport, request):
-        log = Path("requests.jsonl")
-        second = log.exists()
-        with log.open("a") as stream:
-            print(json.dumps(json.loads(request.content)), file=stream)
-        if second:
-            raise KeyboardInterrupt
-        code = ("import sys, openai, numpy, scipy, sklearn, cv2, z3; "
-                "print(sys.executable, sys.prefix, numpy.__file__)")
-        actions = {
-            "python": {"code": code},
-            "shell": {"cmd": f'python -c "{code}" && python3 -c "{code}"'},
+    code = ("import sys, openai, numpy, scipy, sklearn, cv2, z3; "
+            "print(sys.executable, sys.prefix, numpy.__file__)")
+    # Leave inspect.py in the workspace during the next turn's tool discovery.
+    turns = iter((
+        {"shell": {"cmd": f'python -c "{code}" && python3 -c "{code}" && touch inspect.py'}},
+        {
+            "python": {"code": code + '; import inspect, os; inspect.signature(len); '
+                               'os.rename("inspect.py", "inspect_task.py")'},
             "send": {"channel": "user", "content": "finished"},
             "nop": {},
-        }
+        },
+    ))
+
+    def respond(transport, request):
+        with Path("requests.jsonl").open("a") as stream:
+            print(json.dumps(json.loads(request.content)), file=stream)
+        actions = next(turns, None)
+        if actions is None:
+            raise KeyboardInterrupt
         calls = [{"type": "function_call", "namespace": "iter", "name": name,
                   "arguments": json.dumps(args), "call_id": name} for name, args in actions.items()]
         event = {"type": "response.completed", "response": {

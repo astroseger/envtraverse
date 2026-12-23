@@ -72,6 +72,7 @@ class NativeIterTest(unittest.TestCase):
         (checkout / "channels/terminal.py").touch()
         (checkout / "prompt.txt").write_text("Iter system prompt")
         (checkout / "iter.py").touch()
+        (checkout / "utils.py").write_text("# Iter utilities")
         description = self.game / "observations/environment_description.md"
         self.enterContext(patch.multiple(start, ROOT=self.run, CLIENT=self.game / "client",
                                          ITER=checkout, DESCRIPTION=description))
@@ -93,7 +94,7 @@ class NativeIterTest(unittest.TestCase):
     def test_channel_delivers_initial_task_once_and_logs_messages(self):
         helpers = self.game / "helpers"
         helpers.mkdir()
-        (helpers / "helper.py").write_text("# test")
+        (helpers / "utils.py").write_text("# Task utilities")
         extra = "  Custom Ω\r\nsecond line  "
         launch = self.prepare(helpers, additional_prompt_text=extra,
                               dynamic_timeout=42.5, http_read_timeout_seconds=120)
@@ -103,9 +104,12 @@ class NativeIterTest(unittest.TestCase):
         execute = self.setup_start()
         start.main("alias")
         start.os.chdir.assert_called_once_with(self.workspace)
-        execute.assert_called_once_with(start.PYTHON, [start.PYTHON, "-u", "iter.py"])
+        execute.assert_called_once_with(start.PYTHON, [start.PYTHON, "-u", "iter/iter.py"])
+        self.assertTrue((self.workspace / "iter/iter.py").is_file())
+        self.assertFalse((self.workspace / "iter.py").exists())
+        self.assertEqual((self.workspace / "iter/utils.py").read_text(), "# Iter utilities")
+        self.assertEqual((self.workspace / "utils.py").read_text(), "# Task utilities")
         self.assertEqual((self.workspace / "prompt.txt").read_text(), "Iter system prompt")
-        self.assertEqual((self.workspace / "helper.py").read_text(), "# test")
         self.assertFalse((self.workspace / "channels/terminal.py").exists())
         self.assertTrue((self.workspace / "channels/user.py").is_file())
         prompts = prepare.SOURCE / "prompts"
@@ -126,6 +130,14 @@ class NativeIterTest(unittest.TestCase):
         execute = self.setup_start(terminal=True)
         start.main("alias")
         execute.assert_not_called()
+
+    def test_helper_directory_cannot_replace_iter_core(self):
+        helpers = self.game / "helpers"
+        (helpers / "iter").mkdir(parents=True)
+        self.prepare(helpers)
+        self.setup_start()
+        with self.assertRaisesRegex(FileExistsError, "conflicts with Iter: iter"):
+            start.prepare_workspace()
 
     def test_client_failure_keeps_diagnostic_and_exit_code(self):
         self.prepare()

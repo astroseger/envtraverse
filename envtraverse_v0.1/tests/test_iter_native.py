@@ -47,19 +47,24 @@ class IterNativeIntegrationTest(unittest.TestCase):
         log = runtime / "agent.log"
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr + (log.read_text() if log.exists() else ""))
 
-        # The second request proves that send and nop did not end the native loop.
+        # The third request proves that send and nop did not end the native loop.
         workspace = runtime / "agent_run"
-        first, second = [json.loads(line) for line in (workspace / "requests.jsonl").read_text().splitlines()]
+        for directory in ("tools", "channels", "transformations", "memory"):
+            self.assertTrue((workspace / directory).is_dir(), directory)
+        first, second, third = [json.loads(line) for line in (workspace / "requests.jsonl").read_text().splitlines()]
         self.assertEqual(first["model"], "demo")
         self.assertEqual(first["reasoning"], {"effort": "high"})
-        for body in (first, second):
+        self.assertEqual(second["tools"], first["tools"])
+        self.assertEqual((workspace / "inspect_task.py").read_bytes(), b"")
+        self.assertFalse((workspace / "inspect.py").exists())
+        for body in (first, second, third):
             self.assertEqual(body["tool_choice"], "required")
             self.assertTrue(body["tools"])
             tasks = [m["content"] for m in body["input"] if m.get("role") == "user" and extra in m["content"]]
             self.assertEqual(len(tasks), 1)
             self.assertIn("[user]", tasks[0])
             self.assertIn("environment description: /observations/environment_description.md\nstep: 0", tasks[0])
-        outputs = {m["call_id"]: m["output"] for m in second["input"] if m["type"] == "function_call_output"}
+        outputs = {m["call_id"]: m["output"] for m in third["input"] if m["type"] == "function_call_output"}
         for tool, executable in (("python", "python"), ("shell", "python"), ("shell", "python3")):
             self.assertIn(f"/opt/iter-venv/bin/{executable} /opt/iter-venv /usr/lib/python3/dist-packages/numpy/",
                           outputs[tool])
@@ -68,11 +73,12 @@ class IterNativeIntegrationTest(unittest.TestCase):
         transcript = (workspace / "transcript.txt").read_text()
         self.assertIn("First line Second line α", transcript)
         self.assertIn("[send -> user] finished", transcript)
-        self.assertIn(transcript.rstrip(), second["input"][0]["content"])
+        self.assertIn(transcript.rstrip(), third["input"][0]["content"])
         self.assertIn("post_task_mode", json.loads((workspace / "loop_state.json").read_text()))
         self.assertEqual(json.loads((runtime / "messages.jsonl").read_text()), {"content": "finished"})
         self.assertEqual(extract_token_counts(log), {
-            "input_tokens": 10, "cached_input_tokens": 0, "output_tokens": 12,
+            "input_tokens": 20, "cached_input_tokens": 0, "output_tokens": 24,
         })
         history = json.loads((workspace / "experience.json").read_text())
-        self.assertEqual([m["role"] for m in history], ["user", "assistant", "tool", "tool", "tool", "tool"])
+        self.assertEqual([m["role"] for m in history],
+                         ["user", "assistant", "tool", "assistant", "tool", "tool", "tool"])

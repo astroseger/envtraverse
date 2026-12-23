@@ -25,6 +25,11 @@ def prepare_workspace() -> Path:
     shutil.copytree(ITER, workspace, ignore=shutil.ignore_patterns(
         "tests", "__pycache__", ".git", "terminal.py",
     ))
+    # Keep task files such as inspect.py off the import path of Iter and its workers.
+    core = workspace / "iter"
+    core.mkdir()
+    for module in sorted(workspace.glob("*.py")):
+        module.rename(core / module.name)
     shutil.copy2(ROOT / "channels/user.py", workspace / "channels")
     helpers = ROOT / "workspace_init"
     if helpers.is_dir():
@@ -64,7 +69,7 @@ def main(alias: str) -> None:
         instructions + b"\n\nThe initial output of the game client:\n" + screen.encode("utf-8")
     )
     os.chdir(workspace)
-    os.execv(PYTHON, [PYTHON, "-u", "iter.py"])
+    os.execv(PYTHON, [PYTHON, "-u", "iter/iter.py"])
 
 
 if __name__ == "__main__":
