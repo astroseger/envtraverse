@@ -172,6 +172,48 @@ class ReportTests(unittest.TestCase):
         self.assertFalse(result.failed_because_of_cyber_security)
         self.assertTrue(result.encountered_cyber_security_error)
 
+    def test_native_iter_cli_omits_supervisor_diagnostics_even_if_startup_failed(self):
+        self.add_game("solved", "task-a", 1)
+        self.add_game("failed", "task-b", None, termination_reason="agent_stopped")
+        run = self.project / "run"
+        (run / "runner.log").write_text(
+            "2026-12-22T19:25:38+0000 INFO [MainThread] arc-runner: backend=iter_chatgpt_accounts "
+            "accounts=['account'] max_parallel_games=all agent=iter_agent_native_v1 games=['task-a', 'task-b']\n")
+        for alias in ("solved", "failed"):
+            (run / alias / "run/agent_runner.log").unlink()
+        write_events(run / "solved/run/agent.log", [
+            "20:00:01  ITER      gpt-6.1-sol · ChatGPT · session 1234abcd · 0 messages",
+            "20:00:02  LLM ✓     0.5s · tokens 1000000 → 100000 · 200000 cached input · 1 tool call(s)",
+        ])
+        write_events(run / "failed/run/agent.log", ["Client initialization failed"])
+        result = subprocess.run([sys.executable, "-S", str(SCRIPT), str(self.project)],
+                                cwd=self.root, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout,
+            "| game_id | score | cost tokens (M) |\n"
+            "| ------- | ----: | --------------: |\n"
+            "| task-a  |     1 |            0.24 |\n"
+            "| task-b  |     0 |            0.00 |\n\n"
+            "score: 0.500000 (1/2)\ncost tokens (M): 0.24\n"
+            "agent_stopped: 1/1,  finish: 0/1\n")
+
+    def test_iter_banner_identifies_archived_game_without_controller_log(self):
+        self.add_game("alias", "task-a", 1)
+        logs = self.project / "run/alias/run"
+        (logs / "agent_runner.log").unlink()
+        write_events(logs / "agent.log", ["20:00:01  ITER      gpt-6.1-sol · ChatGPT · session 1234abcd · 0 messages"])
+        result, = report.load_results(self.project)
+        self.assertIsNone(result.recovery_attempts)
+
+    def test_missing_supervisor_log_still_fails_for_non_iter_run(self):
+        self.add_game("alias", "task-a", 1)
+        run = self.project / "run"
+        (run / "runner.log").write_text(
+            "arc-runner: backend=codex_chatgpt_accounts accounts=[] agent=agent_v1 games=['iter_agent_native_v1']\n")
+        (run / "alias/run/agent_runner.log").unlink()
+        with self.assertRaisesRegex(FileNotFoundError, "agent_runner.log"):
+            report.load_results(self.project)
+
     def test_termination_failures_count_every_reward_other_than_numeric_one(self):
         cases = [
             ("finish", {"reward": value}) for value in (1, 1.0, 0, 0.5, 2, "1", True)

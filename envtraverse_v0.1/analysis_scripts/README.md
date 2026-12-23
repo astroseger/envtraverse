@@ -111,7 +111,7 @@ It needs no SDK or generated scorecards and modifies no files.
 Refresh analysis and print a report:
 
 ~~~bash
-python3 agimaze_single/print_results_md_v2.py /path/to/run
+python3 agimaze_single/print_results_md_v3.py /path/to/run
 ~~~
 
 The report first runs the analyser, which refreshes action/token extraction and
@@ -126,9 +126,16 @@ the runtime permits five times that budget. Zero-action sessions are included as
 unsolved. Extraction or replay failure stops the command and preserves any previous
 results file.
 
-The v2 report excludes IDs starting with `TRAINING`. It displays x5/x2/x1 solved
-counts, the penalized step ratio, and normalized cost tokens. The ratio is
-`steps / max_steps` for solved mazes and `5` for unsolved mazes; lower is better.
+The v3 report shows RHAE70, x5/x2/x1 solved counts, and normalized cost tokens.
+RHAE70 gives 0% for an unsolved maze and 100% for a maze solved in at most
+`0.7 * max_steps` actions. Longer solutions score
+`100 * (0.7 * max_steps / steps) ** 2` percent. Higher is better. The run
+average includes unsolved mazes and uses unrounded scores.
+
+Both v3 and v2 exclude IDs starting with `TRAINING`. Use
+[`print_results_md_v2.py`](agimaze_single/print_results_md_v2.py) for reports
+that need the penalized step ratio. That ratio is `steps / max_steps` for
+solved mazes and `5` for unsolved mazes. Lower is better.
 
 To refresh results without printing a report:
 
@@ -178,16 +185,18 @@ python3 terminal_bench/print_results_md_cost.py /path/to/experiment
 ~~~
 
 The script refreshes `run/raw_cost_tokens.json` and reads
-`run_tb/results/<alias>/result.json`, together with the matching
-`run/<alias>/run/agent.log` and `agent_runner.log` files. Preserve both output
-directories together when archiving a Terminal-Bench experiment.
+`run_tb/results/<alias>/result.json` and the matching `run/<alias>/run/agent.log`.
+Preserve both output directories, including `run/runner.log`, when archiving a
+Terminal-Bench experiment.
 
-The report shows per-task reward, recovery counts, and normalized cost tokens
-in millions, plus mean reward, total cost tokens, cybersecurity-related error
-counts, and outcomes grouped by termination reason. Null or nonnumeric rewards
-count as zero. A non-normal final
-runner-log message is classified as failed recovery; this is a log-based
-diagnostic, separate from the verifier reward.
+The report shows per-task reward and normalized cost tokens in millions, plus
+mean reward, total cost tokens and outcomes grouped by termination reason.
+Null or nonnumeric rewards count as zero.
+
+Supervised runs also require `run/<alias>/run/agent_runner.log` for recovery
+counts and cybersecurity diagnostics. An abnormal final supervisor message
+counts as a failed recovery and does not affect the verifier reward. Native
+Iter runs have no supervisor, so the report omits these diagnostics.
 
 It does not replay tasks or rerun verification. See the
 [Terminal-Bench guide](../README_tb.md) for runtime shutdown and grading.
@@ -230,12 +239,12 @@ ticks break rolling windows so lost records cannot create a false stall.
 
 ## Report versions and cost conventions
 
-The scripts retain two report formats:
+The scripts support the following report versions.
 
 | Environment | Report with normalized cost tokens | Earlier report |
 | --- | --- | --- |
 | ARC-AGI-3 | [arc3/print_results_md_cost_v2.py](arc3/print_results_md_cost_v2.py) | [arc3/print_results_md_cost.py](arc3/print_results_md_cost.py) |
-| AGI Maze single | [agimaze_single/print_results_md_v2.py](agimaze_single/print_results_md_v2.py) | [agimaze_single/print_results_md_v1.py](agimaze_single/print_results_md_v1.py) |
+| AGI Maze single | [v3 with RHAE70](agimaze_single/print_results_md_v3.py), [v2 with penalized step ratio](agimaze_single/print_results_md_v2.py) | [agimaze_single/print_results_md_v1.py](agimaze_single/print_results_md_v1.py) |
 | AGI Maze sets | [agimaze_sets/print_ts_results_md_v2.py](agimaze_sets/print_ts_results_md_v2.py) | [agimaze_sets/print_ts_results_md_v1.py](agimaze_sets/print_ts_results_md_v1.py) |
 
 Terminal-Bench's [report](terminal_bench/print_results_md_cost.py) also uses
@@ -261,10 +270,6 @@ unsolved mazes, otherwise `1 / (1 + max(0, steps / max_steps - 1) ** 2)`.
 They also print total actions and a final numeric summary. The earlier ARC report
 uses a completion heuristic to label runs as normal or interrupted; scorecards
 alone do not establish the reason a run stopped.
-
-Neither maze report version computes the paper's RHAE70 metric. The v1 Score1
-and v2 penalized step ratio should be identified by their own names when reporting
-results.
 
 ## Progress and recovery diagnostics
 
