@@ -5,7 +5,8 @@ Pass the project directory containing run/ and run_tb/. Each result.json counts
 once in the mean, including null/non-numeric rewards (scored as zero). A failed
 recovery means the last nonempty runner-log line is not the normal stop message.
 Cybersecurity failures count only failed recoveries whose final two agent-log
-messages match the turn.failed / initialization failed pattern.
+messages match the turn.failed / initialization failed pattern. Native Iter
+runs have no supervisor and omit these diagnostics.
 The last line groups runs by termination_reason and reports how many have a
 reward other than 1, out of the total for that reason.
 """
@@ -17,6 +18,7 @@ from dataclasses import dataclass
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 from typing import Any
@@ -25,6 +27,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from analysis_scripts.arc3.print_results_md_cost_v2 import cost_tokens, read_json
+from analysis_scripts.extract_raw_cost_tokens import ITER_HEADER
 from analysis_scripts.recovery_warning import RECOVERY_ATTEMPT
 
 
@@ -36,7 +39,7 @@ NORMAL_STOP = "agent_runner.py: stop condition met; stopping supervisor"
 class GameResult:
     game_id: str
     score: float
-    recovery_attempts: int
+    recovery_attempts: int | None
     failed_recovery: bool
     failed_because_of_cyber_security: bool
     encountered_cyber_security_error: bool
@@ -59,6 +62,17 @@ def read_runner_log(path: Path) -> tuple[int, bool]:
             if line.strip():
                 last = line.strip()
     return attempts, not last.endswith(NORMAL_STOP)
+
+
+def run_agent(run_dir: Path) -> str | None:
+    """Use the controller's recorded agent even if startup failed before the agent banner."""
+    path = run_dir / "runner.log"
+    if path.is_file():
+        with path.open(encoding="utf-8", errors="replace") as log:
+            for line in log:
+                if match := re.search(r"arc-runner: backend=.*? agent=(\S+) games=", line):
+                    return match[1]
+    return None
 
 
 def is_cyber_security_error(event: Any) -> bool:
@@ -101,6 +115,7 @@ def load_results(project_dir: Path) -> list[GameResult]:
         raise ValueError(f"No results found: {project_dir}/run_tb/results/*/result.json")
     results = []
     seen = set()
+    agent = run_agent(project_dir / "run")
     for path in paths:
         raw = read_json(path)
         if not isinstance(raw, dict):
@@ -118,8 +133,20 @@ def load_results(project_dir: Path) -> list[GameResult]:
             raise ValueError(f"{path}: expected a nonempty termination_reason")
         # Derive paths from this archive, not absolute paths recorded on its host.
         logs_dir = project_dir / "run" / path.parent.name / "run"
-        attempts, failed = read_runner_log(logs_dir / "agent_runner.log")
-        final_cyber_error, encountered = read_agent_log(logs_dir / "agent.log")
+        runner_log = logs_dir / "agent_runner.log"
+        agent_log = logs_dir / "agent.log"
+        native_iter = agent == "iter_agent_native_v1"
+        if agent is None and not runner_log.exists():
+            # Older or trimmed archives may only have per-game logs. A missing
+            # supervisor log alone must still fail for supervised agents.
+            with agent_log.open(encoding="utf-8") as log:
+                native_iter = ITER_HEADER.match(log.readline()) is not None
+        if native_iter:
+            attempts = None
+            failed = final_cyber_error = encountered = False
+        else:
+            attempts, failed = read_runner_log(runner_log)
+            final_cyber_error, encountered = read_agent_log(agent_log)
         results.append(GameResult(
             game_id=game_id, score=reward_score(raw.get("rewards")),
             recovery_attempts=attempts, failed_recovery=failed,
@@ -158,44 +185,53 @@ def load_cost_tokens_by_game(path: Path, game_ids: set[str]) -> dict[str, float]
 
 
 def render_markdown(results: list[GameResult], cost_tokens_by_game: dict[str, float]) -> str:
-    headers = ("game_id", "score", "N_recovery", "cost tokens (M)")
+    show_recovery = any(result.recovery_attempts is not None for result in results)
+    headers = ["game_id", "score"]
+    if show_recovery:
+        headers.append("N_recovery")
+    headers.append("cost tokens (M)")
     data = []
     for result in results:
         game_id = result.game_id.replace("|", "\\|").replace("\n", " ").replace("\r", " ")
-        data.append((game_id, f"{result.score:g}", str(result.recovery_attempts),
-                     f"{cost_tokens_by_game[result.game_id] / 1_000_000:,.2f}"))
+        row = [game_id, f"{result.score:g}"]
+        if show_recovery:
+            row.append("N/A" if result.recovery_attempts is None else str(result.recovery_attempts))
+        row.append(f"{cost_tokens_by_game[result.game_id] / 1_000_000:,.2f}")
+        data.append(row)
     widths = tuple(
         max([len(header), *(len(row[column]) for row in data)])
         for column, header in enumerate(headers)
     )
 
-    def format_row(row: tuple[str, str, str, str]) -> str:
-        return (f"| {row[0]:<{widths[0]}} | {row[1]:>{widths[1]}} "
-                f"| {row[2]:>{widths[2]}} | {row[3]:>{widths[3]}} |")
+    def format_row(row: list[str]) -> str:
+        cells = [row[0].ljust(widths[0])]
+        cells.extend(cell.rjust(width) for cell, width in zip(row[1:], widths[1:]))
+        return "| " + " | ".join(cells) + " |"
 
-    rows = [format_row(headers), format_row((
-        "-" * widths[0], "-" * (widths[1] - 1) + ":", "-" * (widths[2] - 1) + ":",
-        "-" * (widths[3] - 1) + ":",
-    ))]
+    separators = ["-" * widths[0]] + ["-" * (width - 1) + ":" for width in widths[1:]]
+    rows = [format_row(headers), format_row(separators)]
     rows.extend(format_row(row) for row in data)
     total_score = math.fsum(result.score for result in results)
     total_cost_tokens = math.fsum(cost_tokens_by_game[result.game_id] for result in results)
-    failed = sum(result.failed_recovery for result in results)
-    cyber_failed = sum(result.failed_because_of_cyber_security for result in results)
-    encountered = sum(result.encountered_cyber_security_error for result in results)
     termination_totals = Counter(result.termination_reason for result in results)
     termination_failures = Counter(result.termination_reason for result in results if result.score != 1)
     rows.extend([
         "",
         f"score: {total_score / len(results):.6f} ({total_score:g}/{len(results)})",
         f"cost tokens (M): {total_cost_tokens / 1_000_000:,.2f}",
-        f"n_fail_recovery: {failed} ({cyber_failed} because of cybersecurity errors)",
-        f"n_encounter_cyber_security_error: {encountered}",
-        ",  ".join(
-            f"{reason}: {termination_failures[reason]}/{termination_totals[reason]}"
-            for reason in sorted(termination_totals)
-        ),
     ])
+    if show_recovery:
+        failed = sum(result.failed_recovery for result in results)
+        cyber_failed = sum(result.failed_because_of_cyber_security for result in results)
+        encountered = sum(result.encountered_cyber_security_error for result in results)
+        rows.extend([
+            f"n_fail_recovery: {failed} ({cyber_failed} because of cybersecurity errors)",
+            f"n_encounter_cyber_security_error: {encountered}",
+        ])
+    rows.append(",  ".join(
+        f"{reason}: {termination_failures[reason]}/{termination_totals[reason]}"
+        for reason in sorted(termination_totals)
+    ))
     return "\n".join(rows)
 
 
