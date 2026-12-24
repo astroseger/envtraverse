@@ -94,7 +94,7 @@ class NativeIterTest(unittest.TestCase):
     def test_channel_delivers_initial_task_once_and_logs_messages(self):
         helpers = self.game / "helpers"
         helpers.mkdir()
-        (helpers / "utils.py").write_text("# Task utilities")
+        (helpers / "task_helper.py").write_text("# Task utilities")
         extra = "  Custom Ω\r\nsecond line  "
         launch = self.prepare(helpers, additional_prompt_text=extra,
                               dynamic_timeout=42.5, http_read_timeout_seconds=120)
@@ -104,11 +104,11 @@ class NativeIterTest(unittest.TestCase):
         execute = self.setup_start()
         start.main("alias")
         start.os.chdir.assert_called_once_with(self.workspace)
-        execute.assert_called_once_with(start.PYTHON, [start.PYTHON, "-u", "iter/iter.py"])
-        self.assertTrue((self.workspace / "iter/iter.py").is_file())
-        self.assertFalse((self.workspace / "iter.py").exists())
-        self.assertEqual((self.workspace / "iter/utils.py").read_text(), "# Iter utilities")
-        self.assertEqual((self.workspace / "utils.py").read_text(), "# Task utilities")
+        execute.assert_called_once_with(start.PYTHON, [start.PYTHON, "-u", "iter.py"])
+        self.assertTrue((self.workspace / "iter.py").is_file())
+        self.assertFalse((self.workspace / "iter").exists())
+        self.assertEqual((self.workspace / "utils.py").read_text(), "# Iter utilities")
+        self.assertEqual((self.workspace / "task_helper.py").read_text(), "# Task utilities")
         self.assertEqual((self.workspace / "prompt.txt").read_text(), "Iter system prompt")
         self.assertFalse((self.workspace / "channels/terminal.py").exists())
         self.assertTrue((self.workspace / "channels/user.py").is_file())
@@ -131,13 +131,15 @@ class NativeIterTest(unittest.TestCase):
         start.main("alias")
         execute.assert_not_called()
 
-    def test_helper_directory_cannot_replace_iter_core(self):
+    def test_helper_cannot_replace_iter_module(self):
         helpers = self.game / "helpers"
-        (helpers / "iter").mkdir(parents=True)
+        helpers.mkdir()
+        (helpers / "utils.py").write_text("# Task utilities")
         self.prepare(helpers)
         self.setup_start()
-        with self.assertRaisesRegex(FileExistsError, "conflicts with Iter: iter"):
+        with self.assertRaisesRegex(FileExistsError, r"conflicts with Iter: utils\.py"):
             start.prepare_workspace()
+        self.assertEqual((self.workspace / "utils.py").read_text(), "# Iter utilities")
 
     def test_client_failure_keeps_diagnostic_and_exit_code(self):
         self.prepare()

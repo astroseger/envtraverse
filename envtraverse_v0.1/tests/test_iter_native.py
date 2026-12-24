@@ -49,6 +49,7 @@ class IterNativeIntegrationTest(unittest.TestCase):
 
         # The third request proves that send and nop did not end the native loop.
         workspace = runtime / "agent_run"
+        self.assertTrue((workspace / "iter.py").is_file())
         for directory in ("tools", "channels", "transformations", "memory"):
             self.assertTrue((workspace / directory).is_dir(), directory)
         first, second, third = [json.loads(line) for line in (workspace / "requests.jsonl").read_text().splitlines()]
@@ -68,6 +69,7 @@ class IterNativeIntegrationTest(unittest.TestCase):
         for tool, executable in (("python", "python"), ("shell", "python"), ("shell", "python3")):
             self.assertIn(f"/opt/iter-venv/bin/{executable} /opt/iter-venv /usr/lib/python3/dist-packages/numpy/",
                           outputs[tool])
+        self.assertIn("workspace helper 42", outputs["python"])
         self.assertIn("SUCCESS", outputs["send"])
         self.assertIn("SUCCESS", outputs["nop"])
         transcript = (workspace / "transcript.txt").read_text()

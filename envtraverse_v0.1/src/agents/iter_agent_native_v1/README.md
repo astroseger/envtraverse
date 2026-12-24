@@ -1,7 +1,7 @@
 # Native Iter v1
 
 `iter_agent_native_v1` runs Iter's [`chatgpt-subscription-pr` branch](https://github.com/astroseger/iter/tree/chatgpt-subscription-pr).
-The agent and account images both pin [commit f1f208c](https://github.com/astroseger/iter/commit/f1f208c4a0cc791c90ba274a47407faaa301243d).
+The agent and account images both pin [commit 2e7891a](https://github.com/astroseger/iter/commit/2e7891aed52c089eb990e3a2d9d4cbbfb0484870).
 The agent image accepts a full Git commit hash in `agent_docker_build_args.ITER_COMMIT`.
 
 ## Run the counter example
@@ -30,9 +30,8 @@ request before running games. Both checks and games consume ChatGPT plan usage.
    [main_prompt.md](agent/prompts/main_prompt.md) with
    [continuation_string.txt](agent/prompts/continuation_string.txt) for the initial task.
 2. The launcher prepares a fresh writable workspace at `/home/user/run/agent_run/`.
-   It places Iter's core Python modules in `iter/`, installs the environment's
-   public helper files in the workspace and starts the client. A terminal
-   initial response ends the run immediately.
+   It copies Iter and the environment's public helper files into the workspace
+   and starts the client. A terminal initial response ends the run immediately.
 3. The launcher replaces itself with Iter. The `user` channel delivers
    one multiline user message containing the instructions and initial client
    output. Iter's own `prompt.txt`, tool loop, context management, memory and
@@ -75,16 +74,15 @@ share `/opt/iter-venv`. This environment includes Iter's dependencies and
 has access to Ubuntu's scientific libraries through `--system-site-packages`.
 Use `/usr/bin/python3` explicitly to run with only the system environment.
 
-Iter runs `python -u iter/iter.py` from `agent_run/`. Its tools share that
-working directory, alongside `tools/`, `channels/`, `transformations/`, `memory/`
-and `prompt.txt`. A task file named `agent_run/inspect.py` no longer shadows
-Python's `inspect` module in Iter's workers. The `iter/` directory remains
-writable, so a file named `iter/inspect.py` can still break tool discovery.
+Iter runs `python -u iter.py` from `agent_run/`. Its tools share this directory
+with `iter.py`, `tools/`, `channels/`, `transformations/`, `memory/` and `prompt.txt`.
+The launcher rejects environment helpers that would overwrite Iter files
+such as `utils.py`.
 
-Workspace modules are outside the native Python tool's default import path.
-Run a local script with `python3 script.py` in the shell, or use
-`sys.path.append(os.getcwd())` in a native Python snippet before importing a
-workspace helper.
+Iter and its workers search the standard library and installed packages before
+the workspace. The native Python tool can import a local `task_helper.py`, while
+a local `inspect.py` no longer breaks tool discovery. Scripts launched separately
+with `python3 script.py` still search the script's directory first.
 
 Within `run/<alias>/run/`, keep `agent.log` for native output and token analysis,
 `initial_prompt.md` for the full task, `messages.jsonl` for channel messages, and

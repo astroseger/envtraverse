@@ -36,11 +36,13 @@ elif Path(sys.argv[0]).name == "iter.py" and len(sys.argv) == 1:
 
     code = ("import sys, openai, numpy, scipy, sklearn, cv2, z3; "
             "print(sys.executable, sys.prefix, numpy.__file__)")
-    # Leave inspect.py in the workspace during the next turn's tool discovery.
+    # Exercise both import precedence and local helper imports in fresh workers.
     turns = iter((
-        {"shell": {"cmd": f'python -c "{code}" && python3 -c "{code}" && touch inspect.py'}},
+        {"shell": {"cmd": f'python -c "{code}" && python3 -c "{code}" && '
+                          'echo "marker = 42" > task_helper.py && touch inspect.py numpy.py'}},
         {
-            "python": {"code": code + '; import inspect, os; inspect.signature(len); '
+            "python": {"code": code + '; import inspect, os, task_helper; inspect.signature(len); '
+                               'print("workspace helper", task_helper.marker); '
                                'os.rename("inspect.py", "inspect_task.py")'},
             "send": {"channel": "user", "content": "finished"},
             "nop": {},
