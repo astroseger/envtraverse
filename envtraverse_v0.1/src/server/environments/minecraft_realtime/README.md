@@ -88,7 +88,7 @@ yourself in experiment configuration.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `minecraft_task_timeout_seconds` | `1800` | Task budget in seconds of wall time after readiness |
+| `minecraft_task_timeout_seconds` | `1800` | Wall-clock seconds after readiness. Accepts any positive, finite duration. |
 | `difficulty` | `normal` | `peaceful`, `easy`, `normal`, or `hard` |
 | `hardcore` | `false` | Requires hard difficulty; normal death/respawn otherwise allowed |
 | `seed` | `123456` | Signed 64-bit world seed; recorded with the attempt |
