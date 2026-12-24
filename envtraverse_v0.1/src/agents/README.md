@@ -12,21 +12,22 @@ agent connects to the framework.
 
 ## Bundled agents
 
-The bundled agents use Codex, OpenCode, or FreeHand and provide an environment-agnostic client to the LLM.
+The bundled agents use Codex, OpenCode, or FreeHand.
 
 | Agent | Scope |
 | --- | --- |
 | [agent_v1](agent_v1/) | Environment-agnostic |
 | [agent_v1_01_wstop](agent_v1_01_wstop/) | Environment-agnostic; changes the instruction for returning control |
 | [agent_v1_08_wstop3](agent_v1_08_wstop3/) | Environment-agnostic; stops when repeated reminders yield no new actions |
+| [realtime_agent_v1_08_wstop3](realtime_agent_v1_08_wstop3/) | Direct HTTP actions for environments with live observations, including Minecraft |
 | [opencode_agent_v1_08_wstop3](opencode_agent_v1_08_wstop3/) | The same stop/recovery loop using OpenCode |
 | [freehand_agent_v1](freehand_agent_v1/) | The `agent_v1` baseline using FreeHand; stops after one ineffective reminder |
 | [freehand_agent_v1_08_wstop3](freehand_agent_v1_08_wstop3/) | The same stop/recovery loop using FreeHand and native ChatGPT login |
 | [test_arc3_agent_v1_02_wstop_wreset](test_arc3_agent_v1_02_wstop_wreset/) | ARC-AGI-3-specific reset management |
 
 The agent controller starts the selected harness, supplies prompts, and resumes it as needed.
-The harness uses its workspace and the client to solve the task. The client saves the
-description, actions, and observations, but does not choose a strategy.
+Most agents supply a client that saves the description, actions and observations.
+The realtime agent saves the description in its workspace and skips per-action files.
 
 These agents accept the following settings inside `agent_parameters`:
 
@@ -45,7 +46,7 @@ It measures log inactivity, not total task duration. The HTTP connection timeout
 is 10 seconds. For long initialization, give the supervisor more time than the
 HTTP read timeout.
 
-The preparation hook stores `http_read_timeout_seconds` in the per-task
+For agents with the bundled client, the preparation hook stores `http_read_timeout_seconds` in the per-task
 `/client/client_config.json`, alongside `server_url` and `observations_path`.
 Older client configurations without that field use the 3900-second default.
 These settings apply to both subscription and API-key launches.
@@ -92,11 +93,12 @@ Return a [LaunchPreparation](../agent_api.py) with an argv `command`, any
 the server URL and alias to its agent: a configuration file, command arguments,
 or environment variables are all possible.
 
-The `parsed_run_config` argument contains only the normalized `agent_parameters`
-mapping, despite its historical name. Existing hooks can keep reading keys such
-as `model` directly from it. Root fields such as accounts, private task IDs, and
-environment settings are not passed in that dictionary; the explicit arguments
-above supply the execution context. Custom parameters belong inside
+The `parsed_run_config` argument normally contains only the normalized
+`agent_parameters` mapping. Hooks can read keys such as `model` directly
+from it. When [realtime account rotation](realtime_agent_v1_08_wstop3/README.md#rotate-codex-accounts-on-recovery)
+is enabled, the realtime hook also receives the ordered `accounts` list and
+`rotate_codex_accounts_on_recovery: true`. Private task IDs and environment
+settings remain outside this dictionary. Custom parameters belong inside
 `agent_parameters`, and each hook decides how to validate and use them. Use fresh
 per-task files and copy only the settings intended for the agent into its container.
 
@@ -106,7 +108,7 @@ process should exit when its session is over.
 
 ## Communicate with the environment
 
-The bundled agents use [client.py](agent_v1/agent/client/client.py), documented
+Most bundled agents use [client.py](agent_v1/agent/client/client.py), documented
 in the [client README](agent_v1/agent/client/README.md). Their preparation hooks
 write the server URL to `client_config.json` and mount that directory at
 `/client/`. The client saves observations under `/observations/`; the writable

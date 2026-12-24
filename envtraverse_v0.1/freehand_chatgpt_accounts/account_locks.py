@@ -80,8 +80,8 @@ def _docker_read(command: list[str], operation: str, *, allow_failure: bool = Fa
 def ensure_account_not_in_use(account: Path) -> None:
     """Refuse active Docker binds of this account or a file within it.
 
-    Check under the account lock. Parent-directory binds (such as a developer's
-    whole checkout) are deliberately excluded. Docker metadata inspection asks
+    Check under the account lock. Only a parent bound at /codex_accounts
+    denotes a rotation pool. Docker metadata inspection asks
     only for names, states and mounts, never environment or credential contents.
     """
     account = Path(account).resolve()
@@ -118,7 +118,9 @@ def ensure_account_not_in_use(account: Path) -> None:
             source = mount.get("Source")
             if not isinstance(source, str) or not source:
                 raise AccountLockError("Docker inspection returned an invalid bind source")
-            if Path(source).resolve().is_relative_to(account):
+            bound = Path(source).resolve()
+            pool = mount.get("Destination") == "/codex_accounts" and bound == account.parent
+            if pool or bound.is_relative_to(account):
                 name = container.get("name")
                 if not isinstance(name, str) or not name:
                     raise AccountLockError("Docker inspection returned an invalid container name")
