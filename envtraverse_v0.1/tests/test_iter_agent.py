@@ -72,6 +72,7 @@ class NativeIterTest(unittest.TestCase):
         (checkout / "channels/terminal.py").touch()
         (checkout / "prompt.txt").write_text("Iter system prompt")
         (checkout / "iter.py").touch()
+        (checkout / ".gitignore").touch()
         (checkout / "utils.py").write_text("# Iter utilities")
         description = self.game / "observations/environment_description.md"
         self.enterContext(patch.multiple(start, ROOT=self.run, CLIENT=self.game / "client",
@@ -106,6 +107,7 @@ class NativeIterTest(unittest.TestCase):
         start.os.chdir.assert_called_once_with(self.workspace)
         execute.assert_called_once_with(start.PYTHON, [start.PYTHON, "-u", "iter.py"])
         self.assertTrue((self.workspace / "iter.py").is_file())
+        self.assertFalse((self.workspace / ".gitignore").exists())
         self.assertFalse((self.workspace / "iter").exists())
         self.assertEqual((self.workspace / "utils.py").read_text(), "# Iter utilities")
         self.assertEqual((self.workspace / "task_helper.py").read_text(), "# Task utilities")

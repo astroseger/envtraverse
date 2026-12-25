@@ -23,7 +23,7 @@ def prepare_workspace() -> Path:
     workspace = ROOT / "agent_run"
     # Iter discovers its writable components and experience relative to cwd.
     shutil.copytree(ITER, workspace, ignore=shutil.ignore_patterns(
-        "tests", "__pycache__", ".git", "terminal.py",
+        "tests", "__pycache__", ".git", ".gitignore", "terminal.py",
     ))
     shutil.copy2(ROOT / "channels/user.py", workspace / "channels")
     helpers = ROOT / "workspace_init"
