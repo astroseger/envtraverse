@@ -201,7 +201,8 @@ settings. Custom agents may accept additional settings or structured values.
 Keep `agent_docker_build_args` and `runner` resource limits outside
 `agent_parameters`.
 
-For `agent_v1_08_wstop3`, set `agent_parameters.additional_prompt_text` to insert
+For `agent_v1_08_wstop3` and `realtime_agent_v1_08_wstop3`, set
+`agent_parameters.additional_prompt_text` to insert
 text after `main_prompt.md` in the initial message and after `continuation.txt`
 in each normal continuation. The agent inserts the string verbatim with a blank
 line on each side. Omit the key or set it to `""` to use the original messages.
@@ -254,6 +255,7 @@ where you start the controller. Use `--run-root` to choose another location.
 | `freehand_chatgpt_accounts/<account>/` | FreeHand ChatGPT account data |
 | `run/` | Workspaces, observations, logs, and `docker_images.json` |
 | `run_tb/` | Terminal-Bench runtime socket, logs, and private results |
+| `run_mc/` | Minecraft runtime socket, image IDs, recordings, telemetry, and private results |
 
 To keep a Codex experiment elsewhere while reusing the account you prepared
 above, copy your edited configuration and point to the existing account directory:
@@ -313,6 +315,7 @@ supports your backend. These are the main choices:
 | Codex baseline | `agent_v1` | `codex_chatgpt_accounts`, `codex_openai_api_key` | All bundled environments |
 | Codex stop-and-report | `agent_v1_01_wstop` | `codex_chatgpt_accounts`, `codex_openai_api_key` | All bundled environments |
 | Codex stop after repeated inactivity | `agent_v1_08_wstop3` | `codex_chatgpt_accounts`, `codex_openai_api_key` | All bundled environments |
+| [Codex direct HTTP actions](../../src/agents/realtime_agent_v1_08_wstop3/) | `realtime_agent_v1_08_wstop3` | `codex_chatgpt_accounts`, `codex_openai_api_key` | Environments with live observations, including Minecraft |
 | [OpenCode baseline](../../src/agents/opencode_agent_v1/README.md) | `opencode_agent_v1` | `opencode_chatgpt_accounts` | All bundled environments |
 | OpenCode stop after repeated inactivity | `opencode_agent_v1_08_wstop3` | `opencode_chatgpt_accounts` | All bundled environments |
 | [FreeHand baseline](../../src/agents/freehand_agent_v1/README.md) | `freehand_agent_v1` | `freehand_chatgpt_accounts` | All bundled environments |
@@ -439,6 +442,38 @@ Choose other sequences from the
 [set definitions](../../src/server/environments/agimaze_set_v1/sets/); task IDs
 are filenames without `.json`. No environment API key is needed.
 
+### Real-Time Minecraft
+
+Choose the environment in `run_config.yaml`. Both versions use Minecraft Java
+1.21.1, the same task catalog, and the same launcher.
+
+| Environment | Capture and telemetry | Example |
+| --- | --- | --- |
+| [`minecraft_realtime`](../../src/server/environments/minecraft_realtime/README.md) | Periodic capture at `capture_fps`, synchronous telemetry | [Original YAML](../../run_config_examples/run_config_minecraft_realtime.yaml) |
+| [`minecraft_realtime_v2`](../../src/server/environments/minecraft_realtime_v2/README.md) | Capture on display changes, asynchronous telemetry | [v2 YAML](../../run_config_examples/run_config_minecraft_realtime_v2.yaml) |
+
+Copy the selected example into a fresh run root, edit the account and tasks,
+and launch after accepting the [Minecraft EULA](https://www.minecraft.net/eula).
+
+```bash
+cp run_config_examples/run_config_minecraft_realtime_v2.yaml /path/to/experiment/run_config.yaml
+python3 run_controller_mc.py --run-root /path/to/experiment --accept-eula
+```
+
+For a controlled comparison, keep the agent, seed, task, and `render_fps` the
+same. The original example uses 10 FPS and the v2 example uses 20 FPS. V2
+ignores `capture_fps`. Keep the socket mount and use separate run roots.
+When running both at once, pass `--spectator-port 0` to select a free port.
+
+For each new Minecraft run, `run/runner.log` records the environment name and,
+when available, the Git commit and whether the environment directory had local
+changes. The image IDs are in `run_mc/runtime.json`.
+
+Some experiments on the development branch used the name `minecraft_realtime`
+for the improved implementation before v2 was named. Check the source revision
+or the saved `run_mc/sessions/<session_id>/session.json` settings when comparing
+older runs. The periodic implementation records `capture_fps` there.
+
 ### Terminal-Bench
 
 Terminal-Bench needs a host runtime in addition to the agent and server containers.
@@ -484,7 +519,7 @@ discovery, and API-key runs.
 
 ## Run more tasks concurrently
 
-Each ChatGPT backend uses one worker per entry in `accounts` and queues
+By default, each ChatGPT backend uses one worker per entry in `accounts` and queues
 remaining tasks. For Codex, prepare another account directory:
 
 ```bash
@@ -495,6 +530,12 @@ Then set `accounts: [codex01, codex02]`. For OpenCode or FreeHand, use the match
 account tools and names from `opencode_chatgpt_accounts/` or `freehand_chatgpt_accounts/`. Each directory
 is authenticated separately; directories using the same subscription share its
 usage limits.
+
+For one realtime Codex game, the optional top-level setting
+`rotate_codex_accounts_on_recovery: true` reserves the list for that game
+and switches accounts on recovery. This gives the agent access to the entire
+accounts directory. See [realtime account rotation](../../src/agents/realtime_agent_v1_08_wstop3/README.md#rotate-codex-accounts-on-recovery)
+for setup and interrupted-run recovery.
 
 An account can be used by only one running experiment or account command at a
 time. If an account is busy, the command stops with an error. After an interrupted
@@ -522,8 +563,9 @@ All paths below are relative to the selected run root:
 | `run/<alias>/run/` | Agent code, logs, and writable `agent_run/` workspace |
 | `run/<alias>/run/freehand_sessions/`, `freehand_trace/` | FreeHand's native per-game history and traces |
 | `run/raw_cost_tokens.json` | Token totals from the analysis extractor |
-| `run/<alias>/client/` | Client configuration and saved session state |
-| `run/<alias>/observations/` | Environment description, actions, and observation files |
+| `run/<alias>/client/` | Client configuration and saved session state for agents using the bundled client |
+| `run/<alias>/observations/` | Environment description, actions, and observation files for agents using the bundled client |
+| `run/<alias>/run/agent_run/environment_description.md` | Task description for the realtime agent |
 | `run/<alias>/server/` | Server logs and environment outputs |
 | `run_tb/` | Additional Terminal-Bench host-runtime results |
 
@@ -547,7 +589,8 @@ agent_docker_build_args:
 ```
 
 The mapping defaults to `{}`, which preserves the selected Dockerfile's defaults.
-The agents `agent_v1`, `agent_v1_01_wstop`, and `agent_v1_08_wstop3` accept
+The agents `agent_v1`, `agent_v1_01_wstop`, `agent_v1_08_wstop3`, and
+`realtime_agent_v1_08_wstop3` accept
 `CODEX_VERSION` and default to `0.154.0`. The agent
 `test_arc3_agent_v1_02_wstop_wreset` retains its fixed version and does not accept
 `CODEX_VERSION`.

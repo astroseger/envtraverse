@@ -40,6 +40,7 @@ class RunConfig:
     server_inactivity_timeout_seconds: float | None = None
     server_terminal_grace_seconds: float | None = None
     mem_disk_mounts: tuple[mv.MemDiskMount, ...] = ()
+    rotate_codex_accounts_on_recovery: bool = False
 
     @property
     def agent_parameters(self) -> dict[str, object]:
@@ -106,13 +107,33 @@ def parse_run_config(path: Path, *, paths: rf.RunPaths | None = None) -> RunConf
         raise RuntimeError(f"agent_parameters.codex_account_fast_service_tier in {path} must be a boolean")
     games = rf.parse_string_list(loaded, "games", path)
     rf.validate_unique_games(games)
+    environment = rf.parse_environment_config(loaded, path, paths=paths)
+    agent = rf.parse_agent_name(loaded, path)
+    rotation_key = "rotate_codex_accounts_on_recovery"
+    rotate = loaded.get(rotation_key, False)
+    if not isinstance(rotate, bool):
+        raise RuntimeError(f"{rotation_key} in {path} must be a boolean")
+    realtime = agent == "realtime_agent_v1_08_wstop3"
+    if realtime:
+        for key in (rotation_key, "accounts"):
+            if key in parameters:
+                raise RuntimeError(f"{key} in {path} must be a top-level setting outside agent_parameters")
+    if rotate:
+        if backend != backends.CODEX_CHATGPT or not realtime:
+            raise RuntimeError(f"{rotation_key} requires codex_chatgpt_accounts and realtime_agent_v1_08_wstop3")
+        if len(games) != 1:
+            raise RuntimeError(f"{rotation_key} requires exactly one game")
+    accounts = parse_accounts(loaded, backend, path)
+    if rotate and "active_account" in accounts:
+        raise RuntimeError(f"active_account is reserved when {rotation_key} is enabled")
     config = RunConfig(
         games=games,
-        environment=rf.parse_environment_config(loaded, path, paths=paths),
-        agent=rf.parse_agent_name(loaded, path),
+        environment=environment,
+        agent=agent,
         parsed_run_config=loaded,
         backend=backend,
-        accounts=parse_accounts(loaded, backend, path),
+        accounts=accounts,
+        rotate_codex_accounts_on_recovery=rotate,
         max_parallel_games=parallelism,
         codex_account_fast_service_tier=fast_tier,
         runner=rf.parse_runner_config(loaded, path),
@@ -121,9 +142,10 @@ def parse_run_config(path: Path, *, paths: rf.RunPaths | None = None) -> RunConf
         server_inactivity_timeout_seconds=rf.parse_optional_seconds(loaded, path, "server_inactivity_timeout_seconds"),
         server_terminal_grace_seconds=rf.parse_optional_seconds(loaded, path, "server_terminal_grace_seconds"),
     )
-    config = replace(config, mem_disk_mounts=mv.parse_mem_disk_mounts(
-        loaded, path, existing=[mount.target for mount in config.environment.mounts],
-    ))
+    existing = [mount.target for mount in environment.mounts]
+    if rotate:
+        existing.append(backends.CODEX_ROTATION_MOUNT)
+    config = replace(config, mem_disk_mounts=mv.parse_mem_disk_mounts(loaded, path, existing=existing))
     backends.create_backend(config).validate()
     return config
 
@@ -169,10 +191,13 @@ def run_scheduler(config: RunConfig, container_names: rf.ContainerNames,
                   backend: backends.RunBackend) -> int:
     def launch_agent(slot: str, game_alias: str, real_game: str, check_cancelled) -> rf.RunningContainer:
         check_cancelled()
+        parameters = config.agent_parameters
+        if config.rotate_codex_accounts_on_recovery:
+            parameters = {**parameters, "accounts": list(config.accounts), "rotate_codex_accounts_on_recovery": True}
         preparation = rf.prepare_agent_run(
             config.agent, config.paths.run_dir / game_alias,
             f"http://{container_names.servers[real_game]}:{rf.SERVER_PORT}", game_alias,
-            config.agent_parameters, initial_files_dir=rf.initial_workspace_files(config.environment.name),
+            parameters, initial_files_dir=rf.initial_workspace_files(config.environment.name),
         )
         check_cancelled()
         mv.validate_mount_targets(config.mem_disk_mounts, [mount.target for mount in preparation.mounts])
@@ -197,6 +222,23 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run games with Codex, OpenCode, or FreeHand ChatGPT accounts, or Codex API-key authentication.")
     rf.add_run_path_arguments(parser)
     return parser.parse_args(argv)
+
+
+def log_minecraft_revision(name: str) -> None:
+    """Identify the source used for comparisons, including uncommitted environment changes."""
+    def git(*args: str) -> str:
+        return subprocess.check_output(
+            ["git", "--no-optional-locks", *args], cwd=rf.ROOT, stderr=subprocess.DEVNULL,
+            text=True, timeout=5,
+        ).strip()
+
+    try:
+        head = git("rev-parse", "HEAD")
+        modified = bool(git("status", "--porcelain", "--", f"src/server/environments/{name}"))
+    except (OSError, subprocess.SubprocessError):
+        rf.LOGGER.info("environment=%s git_head=unavailable", name)
+        return
+    rf.LOGGER.info("environment=%s git_head=%s environment_modified=%s", name, head, modified)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -224,6 +266,8 @@ def main(argv: list[str] | None = None) -> int:
                            config.backend, config.accounts, config.max_parallel_games, config.agent, config.games)
             rf.LOGGER.info("environment=%s parameters=%s variables=%s", config.environment.name,
                            config.environment.parameters, config.environment.variables)
+            if config.environment.name in rf.MINECRAFT_ENVIRONMENTS:
+                log_minecraft_revision(config.environment.name)
             rf.LOGGER.info("runner memory limits=%s", config.runner)
             rf.LOGGER.info("game alias mapping=%s", game_id_mapping)
             rf.LOGGER.info("docker names=%s", container_names)

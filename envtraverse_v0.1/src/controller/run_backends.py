@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from run_controller import RunConfig
 
 CODEX_CHATGPT = "codex_chatgpt_accounts"
+CODEX_ROTATION_MOUNT = "/codex_accounts"
 OPENCODE_CHATGPT = "opencode_chatgpt_accounts"
 FREEHAND_CHATGPT = "freehand_chatgpt_accounts"
 CODEX_API_KEY = "codex_openai_api_key"
@@ -309,15 +310,61 @@ class RunBackend:
 class CodexChatGPTBackend(RunBackend):
     account_kind = "codex"
 
-    def preflight(self, image: str) -> None:
-        verify_codex_accounts(self.config, self.account_locks)
+    @staticmethod
+    def _check_rotation_state(directory: Path) -> None:
+        home = directory / ".active"
+        if home.is_symlink() or (home.exists() and not home.is_dir()):
+            raise RuntimeError(f"Expected an ordinary directory for the active Codex home: {home}")
+        for path in (directory / "active_account", home / "auth.json"):
+            try:
+                path.lstat()
+            except FileNotFoundError:
+                continue
+            raise RuntimeError(
+                f"Unfinished Codex account rotation at {path}. Stop any previous agent and "
+                "recover the account manually before using this pool again."
+            )
 
-    def prepare_game(self, slot: str, alias: str, game: str, container_name: str, image: str) -> None:
-        clean_codex_account(slot, account_lock_fd=self.account_locks[slot],
+    @contextmanager
+    def reserve(self) -> Iterator[None]:
+        with super().reserve():
+            if not self.config.rotate_codex_accounts_on_recovery:
+                yield
+                return
+            directory = self.config.paths.accounts_dir
+            # Even disjoint account lists share the pool's active Codex home.
+            with account_lock(directory / ".rotation", kind="codex"):
+                self._check_rotation_state(directory)
+                ensure_account_not_in_use(directory)
+                try:
+                    yield
+                finally:
+                    self._check_rotation_state(directory)
+
+    def slots(self, game_count: int) -> list[str]:
+        if self.config.rotate_codex_accounts_on_recovery:
+            return self.config.accounts[:1]
+        return super().slots(game_count)
+
+    def _clean_account(self, account: str) -> None:
+        clean_codex_account(account, account_lock_fd=self.account_locks[account],
                             fast_service_tier=self.config.codex_account_fast_service_tier,
                             paths=self.config.paths)
 
+    def preflight(self, image: str) -> None:
+        verify_codex_accounts(self.config, self.account_locks)
+        if self.config.rotate_codex_accounts_on_recovery:
+            for account in self.config.accounts:
+                self._clean_account(account)
+
+    def prepare_game(self, slot: str, alias: str, game: str, container_name: str, image: str) -> None:
+        if not self.config.rotate_codex_accounts_on_recovery:
+            self._clean_account(slot)
+
     def authentication_args(self, slot: str) -> list[str]:
+        if self.config.rotate_codex_accounts_on_recovery:
+            return ["--init", "-v", f"{self.config.paths.accounts_dir}:{CODEX_ROTATION_MOUNT}:rw",
+                    "-e", f"CODEX_HOME={CODEX_ROTATION_MOUNT}/.active"]
         return ["-v", f"{self.config.paths.accounts_dir / slot}:/home/user/.codex"]
 
 
