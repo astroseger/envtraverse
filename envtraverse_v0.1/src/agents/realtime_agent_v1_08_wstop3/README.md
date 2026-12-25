@@ -2,7 +2,8 @@
 
 Use this variant of `agent_v1_08_wstop3` when the environment publishes live
 observations separately from HTTP action responses. For Minecraft, change the
-`agent` field in a copy of the [example configuration](../../../run_config_examples/run_config_minecraft_realtime.yaml).
+`agent` field in a copy of the [original example](../../../run_config_examples/run_config_minecraft_realtime.yaml)
+or the [v2 example](../../../run_config_examples/run_config_minecraft_realtime_v2.yaml).
 
 ```yaml
 agent: realtime_agent_v1_08_wstop3

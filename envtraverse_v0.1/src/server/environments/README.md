@@ -27,7 +27,8 @@ processes. It does not push unsolicited observations to the agent.
 | [agimaze_single](agimaze_single/README.md) | One labyrinth; manages a local engine subprocess |
 | [agimaze_set_v1](agimaze_set_v1/README.md) | An ordered sequence of labyrinths in one session |
 | [terminal_bench](terminal_bench/README.md) | Terminal tasks backed by a separate host runtime |
-| [minecraft_realtime](minecraft_realtime/README.md) | Real-time Minecraft survival, visual controls, and formal tasks |
+| [minecraft_realtime](minecraft_realtime/README.md) | Original Minecraft survival environment with periodic capture at `capture_fps` |
+| [minecraft_realtime_v2](minecraft_realtime_v2/README.md) | Same Minecraft tasks with display-triggered capture and asynchronous telemetry |
 
 For commands and configurations, see
 [Running experiments](../../../docs/running/README.md#choose-an-environment).

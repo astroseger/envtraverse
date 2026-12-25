@@ -224,6 +224,23 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def log_minecraft_revision(name: str) -> None:
+    """Identify the source used for comparisons, including uncommitted environment changes."""
+    def git(*args: str) -> str:
+        return subprocess.check_output(
+            ["git", "--no-optional-locks", *args], cwd=rf.ROOT, stderr=subprocess.DEVNULL,
+            text=True, timeout=5,
+        ).strip()
+
+    try:
+        head = git("rev-parse", "HEAD")
+        modified = bool(git("status", "--porcelain", "--", f"src/server/environments/{name}"))
+    except (OSError, subprocess.SubprocessError):
+        rf.LOGGER.info("environment=%s git_head=unavailable", name)
+        return
+    rf.LOGGER.info("environment=%s git_head=%s environment_modified=%s", name, head, modified)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     paths = rf.RunPaths(args.run_root, args.accounts_dir)
@@ -249,6 +266,8 @@ def main(argv: list[str] | None = None) -> int:
                            config.backend, config.accounts, config.max_parallel_games, config.agent, config.games)
             rf.LOGGER.info("environment=%s parameters=%s variables=%s", config.environment.name,
                            config.environment.parameters, config.environment.variables)
+            if config.environment.name in rf.MINECRAFT_ENVIRONMENTS:
+                log_minecraft_revision(config.environment.name)
             rf.LOGGER.info("runner memory limits=%s", config.runner)
             rf.LOGGER.info("game alias mapping=%s", game_id_mapping)
             rf.LOGGER.info("docker names=%s", container_names)

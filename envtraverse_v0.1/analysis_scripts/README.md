@@ -190,6 +190,10 @@ It does not replay tasks or rerun verification. See the
 
 ## Real-Time Minecraft
 
+The same reports, video tools and tick analysis work with archives from both
+`minecraft_realtime` and `minecraft_realtime_v2`. The `_v1` suffix on a script
+names the script version. Both environments save the same archive formats.
+
 Run `python3 minecraft_realtime/analysis_v1.py /path/to/experiment` for task outcomes and gameplay statistics (`--json` for JSON), or `python3 minecraft_realtime/make_videos_v1.py /path/to/experiment --fps 30` to render MP4s in `run_mc/videos/` (requires ffmpeg; defaults to 30 FPS, one saved image per video frame; use `--overwrite` to replace videos).
 
 The report calls `extract_raw_cost_tokens` once for the run and matches its

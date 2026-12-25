@@ -42,6 +42,8 @@ SERVER_START_TIMEOUT_SECONDS = 1800.0
 PROXY_PORT = 3128
 LOGGER = logging.getLogger("arc-runner")
 SERVER_MANAGED_VARIABLES = frozenset({"ENV_SERVER_HOST", "ENV_SERVER_PORT", mv.RESOURCE_ENVIRONMENT_VARIABLE})
+MINECRAFT_ENVIRONMENTS = ("minecraft_realtime", "minecraft_realtime_v2")
+HOST_RUNTIME_ENVIRONMENTS = ("terminal_bench", *MINECRAFT_ENVIRONMENTS)
 
 
 @dataclass(frozen=True)
@@ -429,7 +431,7 @@ def parse_environment_config(
             raise RuntimeError(f"duplicate environment variable: {name_in_environment}")
         seen_variables.add(name_in_environment)
 
-    if name in {"terminal_bench", "minecraft_realtime"} and "session_id" in parameters:
+    if name in HOST_RUNTIME_ENVIRONMENTS and "session_id" in parameters:
         raise RuntimeError(f"{name} session_id is assigned separately to each game by the controller")
 
     mounts = []
@@ -454,7 +456,7 @@ def parse_environment_config(
         source_path = (paths.root / source).resolve()
         if not source_path.is_dir():
             message = f"Server mount source directory does not exist: {source_path}"
-            if name in {"terminal_bench", "minecraft_realtime"}:
+            if name in HOST_RUNTIME_ENVIRONMENTS:
                 message += (
                     "\nPlease run the host runtime first in a separate terminal: "
                     f"{ENVIRONMENTS_DIR / name / 'host_runtime/run.sh'} "
@@ -864,7 +866,7 @@ def docker_server_command(
         command.extend(["-e", mv.RESOURCE_ENVIRONMENT_VARIABLE + "=" + json.dumps(resources)])
 
     parameters = dict(environment.parameters)
-    if environment.name in {"terminal_bench", "minecraft_realtime"}:
+    if environment.name in HOST_RUNTIME_ENVIRONMENTS:
         parameters["session_id"] = game_alias
 
     command.extend([
