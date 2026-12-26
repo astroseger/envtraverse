@@ -17,7 +17,7 @@ from . import __version__
 from .actions import validate_action
 from .protocol import (MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, PROTOCOL_VERSION,
                        RuntimeFault, loads, pack)
-from .settings import TerminalSettings
+from .settings import DEFAULT_BUILD_TIMEOUT_SECONDS, TerminalSettings
 from .catalog import BenchmarkCatalog, add_catalog_arguments, catalog_from_args
 from .records import atomic_json, error_result, now, session_key
 from .versions import DEFAULT_ENVIRONMENT_VERSION, VERSIONS, get_version
@@ -32,7 +32,7 @@ class RuntimeService:
                  environment_type: str = "docker", environment_kwargs: dict[str, Any] | None = None,
                  socket_mode: int = 0o600, session_factory: Callable | None = None,
                  cleanup_grace_seconds: float = 120,
-                 build_timeout_seconds: float = 3600):
+                 build_timeout_seconds: float = DEFAULT_BUILD_TIMEOUT_SECONDS):
         # Preserve a short relative pathname: this checkout's absolute socket
         # path can exceed sockaddr_un.sun_path even though the directory is valid.
         self.socket_path = socket_path
@@ -308,7 +308,8 @@ def main() -> None:
     parser.add_argument("--socket-mode", choices=["600", "660"], default="600")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--log-file", type=Path)
-    parser.add_argument("--build-timeout-seconds", type=float, default=3600, help="Minimum infrastructure build allowance; does not change solving limits")
+    parser.add_argument("--build-timeout-seconds", type=float, default=DEFAULT_BUILD_TIMEOUT_SECONDS,
+                        help="Minimum environment startup allowance in seconds (default %(default)s)")
     args = parser.parse_args()
     handlers: list[logging.Handler] = [logging.StreamHandler()]
     if args.log_file is not None:

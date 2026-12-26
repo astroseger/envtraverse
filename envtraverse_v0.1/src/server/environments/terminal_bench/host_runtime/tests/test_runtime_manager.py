@@ -16,8 +16,18 @@ from terminal_bench.catalog import BenchmarkCatalog, SMOKE_GAME
 from terminal_bench.compat import EnvironmentError, EnvironmentStartError, InvalidActionError
 from terminal_bench.environment_manager import EnvironmentManager
 from terminal_bench.protocol import MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, PROTOCOL_VERSION, RuntimeClient, RuntimeFault, loads, pack, _recv_exact
-from terminal_bench.runtime import RuntimeService
+from terminal_bench.runtime import RuntimeService, main
 from tests.fakes import FakeSession
+
+
+class RuntimeOptionsTests(unittest.TestCase):
+    def test_build_timeout_default_and_override(self):
+        argv = ["runtime", "--socket", "runtime.sock", "--runs-dir", "run"]
+        for extra, expected in [([], 7200), (["--build-timeout-seconds", "3600"], 3600)]:
+            with self.subTest(extra=extra), patch("sys.argv", argv + extra), \
+                    patch("logging.basicConfig"), patch("terminal_bench.runtime._serve") as serve:
+                main()
+                self.assertEqual(serve.await_args.args[0].build_timeout_seconds, expected)
 
 
 class SocketIntegrationTests(unittest.IsolatedAsyncioTestCase):

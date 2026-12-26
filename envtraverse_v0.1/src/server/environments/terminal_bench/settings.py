@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+DEFAULT_BUILD_TIMEOUT_SECONDS = 7200
+
 
 @dataclass(frozen=True)
 class TerminalSettings:

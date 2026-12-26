@@ -6,12 +6,19 @@ run_root="$PWD"
 while (($#)); do
     case "$1" in
         --verbose) extra+=(--verbose); shift ;;
+        --build-timeout-seconds)
+            [[ $# -ge 2 && "$2" =~ ^[0-9]+([.][0-9]+)?$ && "$2" =~ [1-9] ]] || {
+                echo 'Expected a positive number for --build-timeout-seconds' >&2
+                exit 2
+            }
+            extra+=("$1" "$2")
+            shift 2 ;;
         --run-root)
             [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || { echo 'Missing value for --run-root' >&2; exit 2; }
             run_root=$2
             shift 2 ;;
         -h|--help)
-            echo 'Usage: host_runtime/run.sh [--run-root PATH] [--verbose]'
+            echo 'Usage: host_runtime/run.sh [--run-root PATH] [--build-timeout-seconds SECONDS] [--verbose]'
             echo 'Starts the host runtime in the foreground. Defaults to the current working directory.'
             echo 'Refuses existing run/ or run_tb/ in the selected run root.'
             exit 0 ;;
