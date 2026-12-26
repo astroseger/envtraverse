@@ -39,14 +39,25 @@ def test_action_defaults_without_mutating_request():
 
 
 @pytest.mark.parametrize("settings", [
-    {"timeout": 1}, {"minecraft_task_timeout_seconds": 0}, {"minecraft_task_timeout_seconds": float("nan")},
-    {"minecraft_task_timeout_seconds": True}, {"record_fps": -0.5}, {"record_fps": 31},
+    {"timeout": 1}, {"record_fps": -0.5}, {"record_fps": 31},
     {"capture_fps": 61}, {"capture_fps": 0.5, "record_fps": 0}, {"width": True},
     {"hardcore": True}, {"seed": "123"},
 ])
 def test_settings_reject_invalid_values(settings):
     with pytest.raises(ValueError):
         Settings.from_dict(settings)
+
+
+@pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf"), True, "3600"])
+def test_task_timeout_must_be_positive_and_finite(value):
+    with pytest.raises(ValueError, match="minecraft_task_timeout_seconds"):
+        Settings.from_dict({"minecraft_task_timeout_seconds": value})
+
+
+def test_task_timeout_can_exceed_seven_days():
+    timeout = 30 * 24 * 3600
+    settings = Settings.from_dict({"minecraft_task_timeout_seconds": timeout})
+    assert settings.minecraft_task_timeout_seconds == timeout
 
 
 @pytest.mark.parametrize("value", [0, 5, 15, 255, 270, 20.0, "20", True])

@@ -7,6 +7,8 @@ recovery means the last nonempty runner-log line is not the normal stop message.
 Cybersecurity failures count only failed recoveries whose final two agent-log
 messages match the turn.failed / initialization failed pattern. Native Iter
 runs have no supervisor and omit these diagnostics.
+Evaluation errors are counted by phase from the host result, independently
+of the reward and the agent's termination reason.
 The last line groups runs by termination_reason and reports how many have a
 reward other than 1, out of the total for that reason.
 """
@@ -44,6 +46,25 @@ class GameResult:
     failed_because_of_cyber_security: bool
     encountered_cyber_security_error: bool
     termination_reason: str
+    evaluation_error_phase: str | None = None
+
+
+def evaluation_error_phase(raw: dict[str, Any]) -> str | None:
+    """Follow the host runtime's validated, aborted and error outcomes."""
+    status = raw.get("status")
+    verification = raw.get("verification_status")
+    if status == "aborted" or (status == "finished" and verification == "finished"):
+        return None
+    # Older archives may omit status fields. Count only explicit errors there.
+    if (status is None or verification is None) and "error" not in (status, verification):
+        return None
+    if verification == "error":
+        return "verification"
+    budget = raw.get("time_budget")
+    if (verification == "not_run" and isinstance(budget, dict)
+            and "started_at" in budget and budget["started_at"] is None):
+        return "preparation"
+    return "other"
 
 
 def reward_score(rewards: Any) -> float:
@@ -153,6 +174,7 @@ def load_results(project_dir: Path) -> list[GameResult]:
             failed_because_of_cyber_security=failed and final_cyber_error,
             encountered_cyber_security_error=encountered,
             termination_reason=termination_reason,
+            evaluation_error_phase=evaluation_error_phase(raw),
         ))
     return sorted(results, key=lambda result: result.game_id)
 
@@ -213,6 +235,8 @@ def render_markdown(results: list[GameResult], cost_tokens_by_game: dict[str, fl
     rows.extend(format_row(row) for row in data)
     total_score = math.fsum(result.score for result in results)
     total_cost_tokens = math.fsum(cost_tokens_by_game[result.game_id] for result in results)
+    errors = Counter(result.evaluation_error_phase for result in results
+                     if result.evaluation_error_phase is not None)
     termination_totals = Counter(result.termination_reason for result in results)
     termination_failures = Counter(result.termination_reason for result in results if result.score != 1)
     rows.extend([
@@ -228,6 +252,10 @@ def render_markdown(results: list[GameResult], cost_tokens_by_game: dict[str, fl
             f"n_fail_recovery: {failed} ({cyber_failed} because of cybersecurity errors)",
             f"n_encounter_cyber_security_error: {encountered}",
         ])
+    rows.append(
+        f"n_evaluation_errors: {sum(errors.values())} (preparation: {errors['preparation']}, "
+        f"verification: {errors['verification']}, other: {errors['other']})"
+    )
     rows.append(",  ".join(
         f"{reason}: {termination_failures[reason]}/{termination_totals[reason]}"
         for reason in sorted(termination_totals)

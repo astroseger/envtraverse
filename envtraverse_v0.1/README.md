@@ -64,10 +64,10 @@ interface and examples.
 
 ## Agents and HTTP
 
-The [server README](src/server/README.md) documents the HTTP protocol. All bundled
-agents provide their LLM with an environment-agnostic client that implements this
-protocol and saves observations to files. The client is part of the agent; other
-agents can use their own client or issue HTTP requests directly.
+The [server README](src/server/README.md) documents the HTTP protocol. Most
+bundled agents provide a client that saves observations to files.
+[The realtime agent](src/agents/realtime_agent_v1_08_wstop3/) sends actions
+directly over HTTP and reads live observations provided by the environment.
 
 See [Agents](src/agents/README.md) for the included agent implementations and how
 to integrate a new agent.

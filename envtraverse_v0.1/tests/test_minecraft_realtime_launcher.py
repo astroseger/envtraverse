@@ -1,28 +1,66 @@
 from __future__ import annotations
 
+from importlib import import_module
 import json
 from pathlib import Path
 import sys
+from unittest.mock import Mock
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.controller import run_funs as rf
+import run_controller as controller
 import run_controller_mc as mc
 
 
-def test_session_id_is_assigned_and_cannot_be_overridden(tmp_path):
+@pytest.mark.parametrize("name", ["minecraft_realtime", "minecraft_realtime_v2"])
+def test_example_selects_matching_environment_and_settings(tmp_path, name):
+    paths = rf.RunPaths(tmp_path)
+    (paths.run_mc_dir / "socket").mkdir(parents=True)
+    (paths.accounts_dir / "codex01").mkdir(parents=True)
+    example = ROOT / "run_config_examples" / f"run_config_{name}.yaml"
+    config = controller.parse_run_config(example, paths=paths)
+    assert config.environment.name == name
+    settings = import_module(f"src.server.environments.{name}.settings").Settings
+    parameters = config.environment.parameters
+    assert settings.from_dict(parameters).to_dict() == parameters
+    assert ("capture_fps" in parameters) == (name == "minecraft_realtime")
+
+
+def test_minecraft_revision_marks_local_changes_and_tolerates_missing_git(monkeypatch):
+    log = Mock()
+    monkeypatch.setattr(rf.LOGGER, "info", log)
+    git = Mock(side_effect=["a" * 40 + "\n", " M settings.py\n", FileNotFoundError()])
+    monkeypatch.setattr(controller.subprocess, "check_output", git)
+    controller.log_minecraft_revision("minecraft_realtime_v2")
+    assert log.call_args.args[1:] == ("minecraft_realtime_v2", "a" * 40, True)
+    assert git.call_args.args[0][-1] == "src/server/environments/minecraft_realtime_v2"
+    controller.log_minecraft_revision("minecraft_realtime")
+    assert "git_head=unavailable" in log.call_args.args[0]
+
+
+@pytest.mark.parametrize("name", ["minecraft_realtime", "minecraft_realtime_v2"])
+def test_session_id_is_assigned_and_cannot_be_overridden(tmp_path, name):
     paths = rf.RunPaths(tmp_path)
     assert paths.run_mc_dir == tmp_path / "run_mc"
-    environment = rf.EnvironmentConfig("minecraft_realtime", {"minecraft_task_timeout_seconds": 10}, [])
+    environment = rf.EnvironmentConfig(name, {"minecraft_task_timeout_seconds": 10}, [])
     command = rf.docker_server_command("server", "internet", "internal", environment,
                                       "f" * 32, "craft_wooden_pickaxe", image="server:example", paths=paths)
+    assert command[command.index("--environment") + 1] == name
     parameters = json.loads(command[command.index("--parameters") + 1])
     assert parameters == {"minecraft_task_timeout_seconds": 10, "session_id": "f" * 32}
     with pytest.raises(RuntimeError, match="session_id"):
-        rf.parse_environment_config({"environment": "minecraft_realtime",
+        rf.parse_environment_config({"environment": name,
             "environment_parameters": {"session_id": "a" * 32}}, tmp_path / "config.yaml", paths=paths)
+
+
+@pytest.mark.parametrize("name", ["minecraft_realtime", "minecraft_realtime_v2"])
+def test_missing_server_mount_points_to_selected_runtime(tmp_path, name):
+    config = {"environment": name, "server_mounts": [{"source": "./run_mc/socket", "target": "/run/minecraft-realtime"}]}
+    with pytest.raises(RuntimeError, match=f"/{name}/host_runtime/run.sh"):
+        rf.parse_environment_config(config, tmp_path / "config.yaml", paths=rf.RunPaths(tmp_path))
 
 
 def test_wrapper_refuses_existing_run_without_starting_any_process(tmp_path, monkeypatch):
@@ -41,19 +79,31 @@ def test_wrapper_requires_eula_before_starting_any_process(tmp_path, monkeypatch
         mc.run_experiment(ROOT, config, paths=rf.RunPaths(tmp_path))
 
 
-def test_wrapper_reports_invalid_render_fps_before_image_preparation(tmp_path, monkeypatch, capsys):
+def test_wrapper_rejects_unknown_minecraft_version(tmp_path):
+    config = tmp_path / "config.yaml"
+    config.write_text("environment: minecraft_realtime_v3\n")
+    with pytest.raises(RuntimeError, match="minecraft_realtime or minecraft_realtime_v2"):
+        mc.run_experiment(ROOT, config, paths=rf.RunPaths(tmp_path), accept_eula=True)
+
+
+@pytest.mark.parametrize("name", ["minecraft_realtime", "minecraft_realtime_v2"])
+def test_wrapper_reports_invalid_render_fps_before_image_preparation(tmp_path, monkeypatch, capsys, name):
     config = tmp_path / "run_config.yaml"
-    config.write_text("environment: minecraft_realtime\nenvironment_parameters:\n  render_fps: 15\n")
-    monkeypatch.setattr(mc, "build_commands", lambda *a, **kw: pytest.fail("unexpected image preparation"))
+    config.write_text(f"environment: {name}\nenvironment_parameters:\n  render_fps: 15\n")
+    monkeypatch.setattr(mc, "start_process", lambda *a, **kw: pytest.fail("unexpected image preparation"))
     assert mc.main(["--run-root", str(tmp_path), "--accept-eula"]) == 1
     assert "render_fps must be an integer multiple of 10" in capsys.readouterr().err
 
 
-def test_wrapper_builds_before_pinning_and_drains_runtime_after_controller(tmp_path, monkeypatch):
+@pytest.mark.parametrize("name,tag", [
+    ("minecraft_realtime", "minecraft-realtime"),
+    ("minecraft_realtime_v2", "minecraft-realtime-v2"),
+])
+def test_wrapper_builds_before_pinning_and_drains_runtime_after_controller(tmp_path, monkeypatch, name, tag):
     monkeypatch.delenv("MC_SERVER_IMAGE", raising=False)
     monkeypatch.delenv("MC_CLIENT_IMAGE", raising=False)
     config = tmp_path / "config.yaml"
-    config.write_text("environment: minecraft_realtime\n")
+    config.write_text(f"environment: {name}\n")
     calls = []
     class Process:
         stdout = iter(())
@@ -69,7 +119,7 @@ def test_wrapper_builds_before_pinning_and_drains_runtime_after_controller(tmp_p
         calls.append(("pin", None))
         return {}
     monkeypatch.setattr(mc, "start_process", start)
-    monkeypatch.setattr(mc, "pin_images", pin)
+    monkeypatch.setattr(f"src.server.environments.{name}.images.pin_images", pin)
     monkeypatch.setattr(mc.subprocess, "Popen", lambda *a, **kw: Process("controller"))
     monkeypatch.setattr(mc, "wait_process", lambda *a, **kw: 0)
     monkeypatch.setattr(mc, "wait_ready", lambda *a, **kw: {"status": "ready"})
@@ -79,12 +129,16 @@ def test_wrapper_builds_before_pinning_and_drains_runtime_after_controller(tmp_p
     builds = [command for kind, command in calls if kind == "start" and command[:2] == ["docker", "build"]]
     assert len(builds) == 2
     assert calls.index(("pin", None)) == len(builds)
-    for command in builds:
+    package = ROOT / "src/server/environments" / name
+    for service, command in zip(("server", "client"), builds):
+        assert command[command.index("-t") + 1] == f"{tag}-{service}"
+        assert Path(command[command.index("-f") + 1]) == package / "game" / service / "Dockerfile"
         assert "--no-cache" not in command
         assert "--pull" not in command
     assert [label for kind, label in calls if kind == "stop"] == ["setup", "controller", "runtime"]
     runtime_command = next(command for kind, command in calls
                            if kind == "start" and command[1].endswith("run.sh"))
+    assert Path(runtime_command[1]) == package / "host_runtime/run.sh"
     assert "--max-sessions" not in runtime_command
 
 
@@ -95,6 +149,7 @@ def test_failed_build_aborts_instead_of_pinning_an_old_image(tmp_path, monkeypat
     monkeypatch.setattr(mc, "start_process", lambda *a, **kw: object())
     monkeypatch.setattr(mc, "wait_process", lambda *a, **kw: 1)
     monkeypatch.setattr(mc, "stop_process", lambda *a, **kw: None)
-    monkeypatch.setattr(mc, "pin_images", lambda env: pytest.fail("unexpected image pin"))
+    monkeypatch.setattr("src.server.environments.minecraft_realtime.images.pin_images",
+                        lambda env: pytest.fail("unexpected image pin"))
     with pytest.raises(RuntimeError, match="image setup failed"):
         mc.run_experiment(ROOT, config, paths=rf.RunPaths(tmp_path), accept_eula=True)

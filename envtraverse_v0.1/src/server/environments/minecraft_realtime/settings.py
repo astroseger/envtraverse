@@ -22,8 +22,10 @@ class Settings:
     render_fps: int = 60
 
     def __post_init__(self) -> None:
+        timeout = self.minecraft_task_timeout_seconds
+        if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("minecraft_task_timeout_seconds must be positive and finite")
         for name, minimum, maximum in (
-            ("minecraft_task_timeout_seconds", 0, 7 * 24 * 3600),
             ("startup_timeout_seconds", 0, 3600),
             ("capture_fps", 0, 60),
             ("record_fps", -1, 60),

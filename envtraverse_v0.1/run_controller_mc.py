@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from importlib import import_module
 import json
 import os
 from pathlib import Path
@@ -16,8 +17,6 @@ import time
 import yaml
 
 from src.controller import run_funs as rf
-from src.server.environments.minecraft_realtime.game.client.options import validate_render_fps
-from src.server.environments.minecraft_realtime.images import build_commands, pin_images
 
 ROOT = rf.ROOT
 
@@ -84,17 +83,21 @@ def run_experiment(source_root: Path, run_config: Path, *, paths=None,
             raise RuntimeError(f"Run folder already exists: {directory}")
     with run_config.open(encoding="utf-8") as source:
         config = yaml.safe_load(source)
-    if not isinstance(config, dict) or config.get("environment") != "minecraft_realtime":
-        raise RuntimeError("The run configuration must select environment: minecraft_realtime")
+    if not isinstance(config, dict) or config.get("environment") not in rf.MINECRAFT_ENVIRONMENTS:
+        raise RuntimeError(f"The run configuration must select environment: {' or '.join(rf.MINECRAFT_ENVIRONMENTS)}")
     if not accept_eula and os.environ.get("EULA", "").lower() != "true":
         raise RuntimeError("Minecraft requires EULA acceptance; use --accept-eula after accepting https://www.minecraft.net/eula")
     if type(spectator_port) is not int or not 0 <= spectator_port <= 65535:
         raise RuntimeError("spectator_port must be between 0 and 65535")
+    name = config["environment"]
+    package = f"src.server.environments.{name}"
+    images = import_module(f"{package}.images")
     parameters = config.get("environment_parameters", {})
     if isinstance(parameters, dict) and "render_fps" in parameters:
-        validate_render_fps(parameters["render_fps"])
+        options = import_module(f"{package}.game.client.options")
+        options.validate_render_fps(parameters["render_fps"])
 
-    host = source_root / "src/server/environments/minecraft_realtime/host_runtime"
+    host = source_root / "src/server/environments" / name / "host_runtime"
     setup = runtime = controller = output_thread = None
     shutdown = ShutdownRequest()
     previous = {}
@@ -113,12 +116,12 @@ def run_experiment(source_root: Path, run_config: Path, *, paths=None,
     try:
         runtime_environment = dict(os.environ)
         print("[mc] Checking default Minecraft images with Docker's build cache.", flush=True)
-        for command in build_commands(runtime_environment):
+        for command in images.build_commands(runtime_environment):
             setup = start_process(source_root, command, stdout=subprocess.DEVNULL)
             code = wait_process(setup, shutdown)
             if code:
                 raise RuntimeError(f"Minecraft image setup failed ({code})")
-        resolved = pin_images(runtime_environment)
+        resolved = images.pin_images(runtime_environment)
         for service, image in resolved.items():
             print(f"[mc] Frozen {service} image: {image['id']}", flush=True)
         command = ["bash", str(host / "run.sh"), "--run-root", str(paths.root),

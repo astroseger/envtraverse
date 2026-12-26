@@ -51,6 +51,7 @@ class BridgeLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.verifier_fails = False
         self.reward = 1.0
         self.agent_timeout_seconds = 900.0
+        self.task_build_timeout = 600
 
         class TrialEvent(Enum):
             AGENT_END = "agent-end"
@@ -119,7 +120,8 @@ class BridgeLifecycleTests(unittest.IsolatedAsyncioTestCase):
         modules["harbor.agents.base"].BaseAgent = _BaseAgent
         modules["harbor.models.trial.config"].TrialConfig = _Config
         modules["harbor.models.task.config"].TaskConfig = SimpleNamespace(
-            model_validate=lambda value: SimpleNamespace(environment=SimpleNamespace(build_timeout_sec=600)),
+            model_validate=lambda value: SimpleNamespace(
+                environment=SimpleNamespace(build_timeout_sec=self.task_build_timeout)),
         )
         modules["harbor.trial.trial"].Trial = FakeTrial
         modules["harbor.trial.hooks"].TrialEvent = TrialEvent
@@ -150,11 +152,16 @@ class BridgeLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("override_timeout_sec", cfg.agent)
         self.assertFalse(hasattr(cfg, "agent_timeout_multiplier"))
         self.assertFalse(hasattr(cfg, "verifier_timeout_multiplier"))
-        self.assertEqual(cfg.environment_build_timeout_multiplier, 6.0)
+        self.assertEqual(cfg.environment_build_timeout_multiplier, 12.0)
         await self.session.move({"id": "terminal_send", "terminal_id": "t1",
                                  "keys": [{"text": "literal"}, {"key": "Enter"}]})
         self.assertEqual(bytes(self.env.panes["%0"]["input"]), b"literal")
         self.assertEqual(self.env.panes["%0"]["keys"], ["Enter"])
+
+    async def test_longer_task_build_timeout_is_preserved(self):
+        self.task_build_timeout = 18000
+        await self.session.start()
+        self.assertEqual(self.created[0].environment_build_timeout_multiplier, 1.0)
 
     async def test_finish_returns_before_verifier_and_keeps_results_on_host(self):
         await self.session.start()

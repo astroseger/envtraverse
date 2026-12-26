@@ -225,12 +225,19 @@ supplies each task's alias as `session_id`; do not set a shared session ID in th
 configuration. These settings do not change Harbor's task time budgets or the
 short timeout for acknowledging cleanup.
 
+The host runtime allows at least 7,200 seconds by default for environment
+startup. Harbor applies this allowance independently to the agent environment
+and any separate verifier environment. Longer task startup limits still apply.
+For manual runs, `host_runtime/run.sh --build-timeout-seconds SECONDS` sets
+the minimum. Solving and grading budgets are unchanged.
+
 The four bundled agent variants accept `http_read_timeout_seconds`
 and `supervisor_inactivity_timeout_seconds` inside `agent_parameters`. Their defaults
 are 3900 seconds (65 minutes) and 7200 seconds (two hours). The Science configuration
 selects `agent_v1_08_wstop3` and raises these to 36300 and 39600 seconds. The
-supervisor measures time without `agent.log` updates, including initialization;
-Harbor continues to enforce the task's own solving and verifier budgets.
+supervisor measures time without `agent.log` updates, including initialization.
+To use the full two-hour allowance, set both timeouts above 7,200 seconds
+to allow for setup overhead.
 
 An HTTP timeout does not cancel the server's wait for the runtime; a stalled
 connection may require process termination when the manager's socket timeout is

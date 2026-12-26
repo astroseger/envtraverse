@@ -96,7 +96,7 @@ class Reader:
 def discover(root, reader):
     names = {}
     for line in reader.lines(root / "run/runner.log"):
-        match = re.search(r"starting minecraft_realtime server for game (\S+) as alias ([\w-]+)", line)
+        match = re.search(r"starting minecraft_realtime(?:_v2)? server for game (\S+) as alias ([\w-]+)", line)
         if match:
             names[match[2]] = match[1].rstrip(";")
         if "game alias mapping=" in line:

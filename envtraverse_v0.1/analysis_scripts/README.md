@@ -198,10 +198,22 @@ counts and cybersecurity diagnostics. An abnormal final supervisor message
 counts as a failed recovery and does not affect the verifier reward. Native
 Iter runs have no supervisor, so the report omits these diagnostics.
 
+`n_evaluation_errors` counts each failed evaluation once, independently of
+the score and how the agent stopped. A preparation error means verification
+never ran and the solving clock never started. Verification errors include
+failures after the agent submitted with `finish`. Remaining errors, including
+worker failures with an unknown phase, count as `other`. Aborted runs and
+successfully graded zeros are excluded from this count. For older records
+with incomplete status fields, only explicit errors count.
+
 It does not replay tasks or rerun verification. See the
 [Terminal-Bench guide](../README_tb.md) for runtime shutdown and grading.
 
 ## Real-Time Minecraft
+
+The same reports, video tools and tick analysis work with archives from both
+`minecraft_realtime` and `minecraft_realtime_v2`. The `_v1` suffix on a script
+names the script version. Both environments save the same archive formats.
 
 Run `python3 minecraft_realtime/analysis_v1.py /path/to/experiment` for task outcomes and gameplay statistics (`--json` for JSON), or `python3 minecraft_realtime/make_videos_v1.py /path/to/experiment --fps 30` to render MP4s in `run_mc/videos/` (requires ffmpeg; defaults to 30 FPS, one saved image per video frame; use `--overwrite` to replace videos).
 

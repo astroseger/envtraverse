@@ -97,6 +97,13 @@ class AccountLocksTest(unittest.TestCase):
                     self.assertEqual(command[:2], ["docker", "inspect"])
                     self.assertNotIn(".Config", " ".join(command))
 
+    def test_rotation_mount_protects_accounts_after_controller_exit(self):
+        container = json.loads(self.container(self.root))
+        container["mounts"][0]["Destination"] = "/codex_accounts"
+        with patch.object(locks.subprocess, "run", side_effect=[result("one\n"), result(json.dumps(container))]):
+            with self.assertRaisesRegex(locks.AccountLockError, "account-user"):
+                locks.ensure_account_not_in_use(self.account)
+
     def test_stopped_containers_and_unrelated_or_parent_mounts_do_not_block(self):
         for source, state in ((self.account, "exited"), (self.account, "dead"),
                               (self.root, "running"), (self.root / "account with spaces-other", "running")):

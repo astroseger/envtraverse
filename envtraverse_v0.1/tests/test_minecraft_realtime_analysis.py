@@ -152,8 +152,10 @@ class MinecraftAnalysisTests(unittest.TestCase):
     def test_task_name_from_server_start_line(self):
         runner = self.root / "run/runner.log"
         runner.parent.mkdir()
-        runner.write_text(f"starting minecraft_realtime server for game kill_zombie as alias {SESSION}\n")
-        self.assertEqual(self.game()["task_id"], "kill_zombie")
+        for environment in ("minecraft_realtime", "minecraft_realtime_v2"):
+            with self.subTest(environment=environment):
+                runner.write_text(f"starting {environment} server for game kill_zombie as alias {SESSION}\n")
+                self.assertEqual(self.game()["task_id"], "kill_zombie")
 
     def test_missing_result_uses_numerically_latest_terminal_observation(self):
         self.metadata()
