@@ -14,7 +14,7 @@ from typing import Any
 from .bridge import BRIDGES, BridgeState
 from .description import environment_description
 from .protocol import RuntimeFault, terminal_observation
-from .settings import TerminalSettings
+from .settings import DEFAULT_BUILD_TIMEOUT_SECONDS, TerminalSettings
 from .records import atomic_json, now
 from .versions import DEFAULT_ENVIRONMENT_VERSION, get_version
 
@@ -85,7 +85,7 @@ class HarborSession:
                  output_dir: Path, settings: TerminalSettings, workspace_dir: Path,
                  environment_type: str = "docker", environment_kwargs: dict[str, Any] | None = None,
                  benchmark: str | None = None, task_name: str | None = None,
-                 build_timeout_seconds: float = 3600,
+                 build_timeout_seconds: float = DEFAULT_BUILD_TIMEOUT_SECONDS,
                  environment_version: str = DEFAULT_ENVIRONMENT_VERSION):
         self.environment_version = get_version(environment_version).name
         self.session_id = session_id
@@ -169,8 +169,7 @@ class HarborSession:
                 task={"path": self.task_path},
                 trial_name=self.session_id,
                 trials_dir=self.audit_dir / "trial",
-                # Give infrastructure setup at least an hour. Solving and verifier
-                # budgets retain the task's native values and multipliers.
+                # Extend short startup budgets while preserving the task's solving and grading limits.
                 environment_build_timeout_multiplier=max(
                     1.0, self.build_timeout_seconds / NativeTaskConfig.model_validate(config).environment.build_timeout_sec,
                 ),

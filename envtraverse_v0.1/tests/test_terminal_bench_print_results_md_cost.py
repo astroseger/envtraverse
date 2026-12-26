@@ -111,12 +111,12 @@ class ReportTests(unittest.TestCase):
         self.tokens_path = self.project / "run/raw_cost_tokens.json"
 
     def add_game(self, alias, game_id, reward, *, attempts=0, failed=False,
-                 events=(), tokens=(0, 0, 0), termination_reason="finish"):
+                 events=(), tokens=(0, 0, 0), termination_reason="finish", **result_fields):
         result_path = self.project / "run_tb/results" / alias / "result.json"
         result_path.parent.mkdir(parents=True)
         result_path.write_text(json.dumps({
             "game_id": game_id, "session_id": alias, "rewards": reward,
-            "termination_reason": termination_reason,
+            "termination_reason": termination_reason, **result_fields,
         }))
         logs = self.project / "run" / alias / "run"
         logs.mkdir(parents=True)
@@ -160,6 +160,7 @@ class ReportTests(unittest.TestCase):
             "score: 0.666667 (2/3)\ncost tokens (M): 0.24\n"
             "n_fail_recovery: 1 (1 because of cybersecurity errors)\n"
             "n_encounter_cyber_security_error: 2\n"
+            "n_evaluation_errors: 0 (preparation: 0, verification: 0, other: 0)\n"
             "agent_stopped: 1/1,  finish: 0/2")
         self.assertFalse(results[2].failed_because_of_cyber_security)
         self.assertTrue(results[2].encountered_cyber_security_error)
@@ -171,6 +172,59 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(result.failed_recovery)
         self.assertFalse(result.failed_because_of_cyber_security)
         self.assertTrue(result.encountered_cyber_security_error)
+
+    def test_evaluation_errors_include_preparation_and_verification_after_finish(self):
+        for index in range(2):
+            self.add_game(f"build-{index}", f"build-{index}", None, failed=True,
+                          status="error", termination_reason="error", verification_status="not_run",
+                          time_budget={"started_at": None}, exception_type="RuntimeError")
+        for error in ("ValueError", "VerifierTimeoutError"):
+            self.add_game(error, error, None, status="error", termination_reason="finish",
+                          verification_status="error", time_budget={"started_at": "2026-10-29T12:00:00Z"},
+                          exception_type=error)
+        self.add_game("graded", "graded", {"reward": 0}, status="finished", verification_status="finished")
+        self.add_game("passed", "passed", {"reward": 1}, status="finished", verification_status="finished")
+        results = report.load_results(self.project)
+        lines = report.render_markdown(results, {r.game_id: 0 for r in results}).splitlines()
+        self.assertIn("score: 0.166667 (1/6)", lines)
+        self.assertEqual(lines[-2:], [
+            "n_evaluation_errors: 4 (preparation: 2, verification: 2, other: 0)",
+            "error: 2/2,  finish: 3/4",
+        ])
+
+    def test_other_evaluation_errors_cover_worker_and_post_start_failures(self):
+        self.add_game("worker", "worker", None, status="error", termination_reason="error",
+                      verification_status="unknown", exception_type="WorkerExited")
+        self.add_game("started", "started", None, status="error", termination_reason="error",
+                      verification_status="not_run", time_budget={"started_at": "2026-10-29T12:00:00Z"})
+        self.add_game("late", "late", {"reward": 1}, status="error", verification_status="finished",
+                      exception_type="RuntimeError")
+        results = report.load_results(self.project)
+        lines = report.render_markdown(results, {r.game_id: 0 for r in results}).splitlines()
+        self.assertEqual(lines[-2], "n_evaluation_errors: 3 (preparation: 0, verification: 0, other: 3)")
+
+    def test_graded_stops_timeouts_aborts_and_legacy_records_are_not_evaluation_errors(self):
+        self.add_game("stopped", "stopped", {"reward": 0}, failed=True, attempts=10,
+                      status="finished", termination_reason="agent_stopped", verification_status="finished")
+        self.add_game("timeout", "timeout", {"reward": 0}, status="finished", termination_reason="agent_timeout",
+                      verification_status="finished", exception_type="AgentTimeoutError")
+        self.add_game("aborted", "aborted", None, status="aborted", termination_reason="aborted",
+                      verification_status="not_run", time_budget={"started_at": None})
+        self.add_game("legacy", "legacy", None, termination_reason="error")
+        results = report.load_results(self.project)
+        lines = report.render_markdown(results, {r.game_id: 0 for r in results}).splitlines()
+        self.assertEqual(lines[-2], "n_evaluation_errors: 0 (preparation: 0, verification: 0, other: 0)")
+
+    def test_incomplete_results_require_explicit_error_and_phase_evidence(self):
+        for record, expected in [
+            ({"status": "finished"}, None),
+            ({"verification_status": "not_run"}, None),
+            ({"verification_status": "error"}, "verification"),
+            ({"status": "error"}, "other"),
+            ({"status": "error", "verification_status": "not_run"}, "other"),
+        ]:
+            with self.subTest(record=record):
+                self.assertEqual(report.evaluation_error_phase(record), expected)
 
     def test_termination_failures_count_every_reward_other_than_numeric_one(self):
         cases = [

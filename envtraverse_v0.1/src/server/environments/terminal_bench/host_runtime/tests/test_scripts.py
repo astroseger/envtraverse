@@ -197,10 +197,24 @@ else:
         self.assertEqual(call[call.index("--output") + 1], str(self.caller / "run_tb/results"))
         self.assertEqual(call[call.index("--log-file") + 1], str(self.caller / "run_tb/runtime.log"))
         self.assertEqual(call[call.index("--runs-dir") + 1], str(self.caller / "run"))
+        self.assertNotIn("--build-timeout-seconds", call)
         self.assertTrue((self.caller / "run_tb/socket").is_dir())
         self.assertFalse((self.caller / "run").exists())
         self.assertFalse((self.root / "run_tb").exists())
         self.assertFalse((self.root / "run").exists())
+
+    def test_runtime_forwards_build_timeout(self):
+        self.run_script("run.sh", "--build-timeout-seconds", "9000", "--verbose")
+        call = self.calls("terminal_bench.runtime")[0]
+        self.assertEqual(call[call.index("--build-timeout-seconds") + 1], "9000")
+        self.assertIn("--verbose", call)
+
+    def test_invalid_build_timeout_fails_before_creating_run_directory(self):
+        for args in ((), ("0",), ("-1",), ("nan",), ("--verbose",)):
+            with self.subTest(args=args):
+                self.run_script("run.sh", "--build-timeout-seconds", *args, success=False)
+                self.assertFalse((self.caller / "run_tb").exists())
+        self.assertEqual(self.calls(), [])
 
     def test_existing_run_or_run_tb_is_rejected_without_launch(self):
         for name in ("run", "run_tb"):

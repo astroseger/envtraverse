@@ -181,9 +181,16 @@ directories together when archiving a Terminal-Bench experiment.
 The report shows per-task reward, recovery counts, and normalized cost tokens
 in millions, plus mean reward, total cost tokens, cybersecurity-related error
 counts, and outcomes grouped by termination reason. Null or nonnumeric rewards
-count as zero. A non-normal final
-runner-log message is classified as failed recovery; this is a log-based
-diagnostic, separate from the verifier reward.
+count as zero. The report flags a failed recovery when the runner log ends
+without its normal stop message.
+
+`n_evaluation_errors` counts each failed evaluation once, independently of
+the score and how the agent stopped. A preparation error means verification
+never ran and the solving clock never started. Verification errors include
+failures after the agent submitted with `finish`. Remaining errors, including
+worker failures with an unknown phase, count as `other`. Aborted runs and
+successfully graded zeros are excluded from this count. For older records
+with incomplete status fields, only explicit errors count.
 
 It does not replay tasks or rerun verification. See the
 [Terminal-Bench guide](../README_tb.md) for runtime shutdown and grading.
