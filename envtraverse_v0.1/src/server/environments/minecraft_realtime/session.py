@@ -16,6 +16,7 @@ from .evaluator import TaskEvaluator
 from .protocol import RuntimeFault, observation
 from .recording import FramePublisher, JsonlLog, atomic_json
 from .resources import MEMORY_FRAME_PATH, WORKSPACE_FRAME_PATH, frame_volume, parse_resource_context
+from .settings import UNAVAILABLE_TIMEOUT_SECONDS
 
 LOGGER = logging.getLogger(__name__)
 
@@ -125,7 +126,7 @@ class Session:
                 self.publisher.publish(*frame)
                 last_success = self.clock()
             except Exception:
-                if self.clock() - last_success >= 5:
+                if self.clock() - last_success >= UNAVAILABLE_TIMEOUT_SECONDS:
                     with self.lock:
                         if not self.closing:
                             self._save_result(self.evaluator.invalidate("capture_unavailable"))

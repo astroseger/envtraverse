@@ -13,6 +13,14 @@ from . import install_assets
 
 
 class RuntimeConfigTests(unittest.TestCase):
+    def test_game_jvm_uses_patched_glfw_and_configured_heap(self):
+        with patch.dict(os.environ, {"CLIENT_MEMORY": "3G"}):
+            command = runtime.launch_command()
+        args = next(arg for arg in command if arg.startswith("--jvm-arg="))
+        self.assertEqual(args.removeprefix("--jvm-arg=").split(","), [
+            "-Xms512M", "-Xmx3G", "-Dorg.lwjgl.glfw.libname=/opt/envtraverse/libglfw.so",
+        ])
+
     def test_auth_is_explicit_and_uses_same_persistent_database(self):
         with patch.dict(os.environ, {"AUTH_MODE": "offline", "PLAYER_NAME": "TestPlayer"}):
             offline = runtime.launch_command()

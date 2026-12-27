@@ -7,6 +7,9 @@ from typing import Any
 
 from .game.client.options import validate_render_fps
 
+# Runtime outages are independent of the experiment's task deadline.
+UNAVAILABLE_TIMEOUT_SECONDS = 600
+
 
 @dataclass(frozen=True)
 class Settings:

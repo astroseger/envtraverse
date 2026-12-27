@@ -15,6 +15,8 @@ from uuid import uuid4
 from .recording import JsonlTail, atomic_json
 from .resources import MEMORY_FRAME_MOUNT, MEMORY_FRAME_PATH
 
+ACTION_TIMEOUT_SECONDS = 300
+
 
 class DockerBackend:
     def __init__(self, session_id: str, directory: Path, settings, *, accept_eula: bool = False,
@@ -222,7 +224,8 @@ class DockerBackend:
         return self.inputs.read()
 
     def action(self, action: dict):
-        return json.loads(self.request("/action", action)[0])
+        # A delayed acknowledgement may follow an already applied input. Never replay it.
+        return json.loads(self.request("/action", action, timeout=ACTION_TIMEOUT_SECONDS)[0])
 
     def release(self):
         if self.url is not None:
