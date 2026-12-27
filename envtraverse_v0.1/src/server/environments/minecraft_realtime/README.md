@@ -41,6 +41,12 @@ Fabric and uses a Gradle cache for compilation. The client locks its Python
 dependencies, including PortableMC 5.0.6. Ubuntu packages use the versions
 available when the system package layer is built.
 
+The client builds [GLFW 3.4](https://github.com/glfw/glfw/releases/tag/3.4) from
+checksum-verified source with a [small X11 patch](game/client/glfw-x11-rollover.patch).
+This keeps previously used keys working when the X11 millisecond counter wraps
+every 49.7 days of host uptime. The game loads the patched library from
+`/opt/envtraverse/libglfw.so`. See the [keyboard regression test](../../../../docs/testing.md#minecraft-keyboard-rollover).
+
 Docker caches Minecraft assets and server libraries before copying runtime code.
 Ordinary code edits reuse those downloads. A cold or cleared cache, or a change
 to an installation step or its inputs, can require downloading artifacts again.

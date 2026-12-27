@@ -1,4 +1,23 @@
-FROM eclipse-temurin:21-jre-jammy@sha256:dff6eb46527bd293a3c06bbbe9e64e8c9f91f01905b5abbdad31761c03059d2c
+FROM eclipse-temurin:21-jre-jammy@sha256:dff6eb46527bd293a3c06bbbe9e64e8c9f91f01905b5abbdad31761c03059d2c AS base
+
+# Match LWJGL's GLFW 3.4 backends while fixing X11 key presses across timestamp rollover.
+FROM base AS glfw
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl patch cmake gcc libc6-dev make pkg-config \
+    libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev \
+    libwayland-dev libxkbcommon-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl --retry 3 --retry-all-errors -fsSL https://codeload.github.com/glfw/glfw/tar.gz/refs/tags/3.4 -o glfw.tar.gz \
+    && echo "c038d34200234d071fae9345bc455e4a8f2f544ab60150765d7704e08f3dac01  glfw.tar.gz" | sha256sum -c - \
+    && tar -xzf glfw.tar.gz --strip-components=1
+COPY client/glfw-x11-rollover.patch .
+RUN patch -p1 --fuzz=0 --forward < glfw-x11-rollover.patch \
+    && cmake -S . -B out -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+       -DGLFW_BUILD_EXAMPLES=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_DOCS=OFF \
+    && cmake --build out --parallel 4
+
+FROM base
 
 ENV DEBIAN_FRONTEND=noninteractive \
     DISPLAY=:99 \
@@ -33,6 +52,7 @@ COPY client/install_assets.py /opt/minecraft-realtime/install_assets.py
 USER minecraft
 RUN python /opt/minecraft-realtime/install_assets.py
 
+COPY --from=glfw /build/out/src/libglfw.so.3.4 /opt/envtraverse/libglfw.so
 COPY client/*.py client/openbox.xml /app/client/
 COPY bridge/*.py /app/bridge/
 

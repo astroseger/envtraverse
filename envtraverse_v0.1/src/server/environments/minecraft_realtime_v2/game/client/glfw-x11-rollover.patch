@@ -1,0 +1,10 @@
+--- a/src/x11_window.c
++++ b/src/x11_window.c
+@@ -1257,4 +1257,6 @@
+                 // NOTE: Timestamp difference is compared to handle wrap-around
+-                Time diff = event->xkey.time - window->x11.keyPressTimes[keycode];
++                // EnvTraverse: X11 timestamps wrap at 32 bits even when Time is 64-bit.
++                const uint32_t diff = (uint32_t)
++                    (event->xkey.time - window->x11.keyPressTimes[keycode]);
+                 if (diff == event->xkey.time || (diff > 0 && diff < ((Time)1 << 31)))
+                 {

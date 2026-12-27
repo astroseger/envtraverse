@@ -56,7 +56,9 @@ def launch_command() -> list[str]:
     args = launcher_base() + [
         "start", version, "--mc-dir", str(DATA / "minecraft"),
         "--jvm", "/opt/java/openjdk/bin/java",
-        "--jvm-arg=-Xms512M,-Xmx" + os.getenv("CLIENT_MEMORY", "2G"),
+        # Select the rollover-safe GLFW without replacing Minecraft's managed JARs.
+        f"--jvm-arg=-Xms512M,-Xmx{os.getenv('CLIENT_MEMORY', '2G')},"
+        "-Dorg.lwjgl.glfw.libname=/opt/envtraverse/libglfw.so",
         "--resolution", f"{width}x{height}",
         "--join-server", os.getenv("SERVER_HOST", "server"),
         "--join-server-port", str(port), "--username", player,
