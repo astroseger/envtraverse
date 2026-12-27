@@ -130,6 +130,22 @@ available for ordinary menus and respawning, so disconnects are detected rather
 than prevented by hiding the game's controls. Runtime failures are recorded
 separately from ordinary task failure.
 
+### Temporary delays during play
+
+The evaluator waits up to 600 seconds from its last fresh observation before
+invalidating a session for stale telemetry. A snapshot five seconds old or
+older cannot score a goal. The evaluator keeps incoming gameplay events and
+resumes scoring when a fresh snapshot arrives. The task clock keeps running.
+An explicit telemetry error, a failed telemetry read, or a disconnect can
+still invalidate the session immediately.
+
+Repeated capture failures have a separate 600-second limit. The input bridge
+allows 300 seconds for an action acknowledgement. The default runtime request
+timeout is `max(startup_timeout_seconds, 600) + 60` seconds unless overridden
+by `request_timeout_seconds`. The Minecraft server's long-tick watchdog is
+disabled (`max-tick-time=-1`). Slow synchronous writes can still delay actions
+and game ticks.
+
 ## Agent interface
 
 The generated environment description contains the task text, time budget, and

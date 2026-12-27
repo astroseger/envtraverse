@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+from types import SimpleNamespace
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -21,11 +22,11 @@ from minecraft_realtime.docker_backend import DockerBackend
 from minecraft_realtime.protocol import PROTOCOL_VERSION, RuntimeClient, RuntimeFault, decode_observation
 from minecraft_realtime.recording import FramePublisher, JsonlTail
 from minecraft_realtime.runtime import RuntimeServer, RuntimeService, SpectatorServer
+from minecraft_realtime.session import Session
 from minecraft_realtime.settings import Settings
 
 
 def test_failed_client_is_detected_without_a_running_bridge(tmp_path, monkeypatch):
-    from types import SimpleNamespace
     backend = DockerBackend(uuid4().hex, tmp_path, Settings(), accept_eula=True)
     calls = []
     def inspect(command, **kwargs):
@@ -42,11 +43,30 @@ def test_failed_client_is_detected_without_a_running_bridge(tmp_path, monkeypatc
 
 
 def test_running_containers_are_not_mistaken_for_startup_failure(tmp_path, monkeypatch):
-    from types import SimpleNamespace
     backend = DockerBackend(uuid4().hex, tmp_path, Settings(), accept_eula=True)
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs:
         SimpleNamespace(stdout='{"Status":"running","ExitCode":0}\n'))
     backend.check_startup_containers([{"service": "client", "container_id": "client-id"}])
+
+
+def test_only_action_requests_use_long_bridge_timeout(tmp_path, monkeypatch):
+    backend = DockerBackend(uuid4().hex, tmp_path, Settings(), accept_eula=True)
+    backend.url = "http://localhost"
+    calls = []
+
+    def open_request(request, *, timeout):
+        calls.append((request.selector, timeout))
+        raise TimeoutError()
+
+    monkeypatch.setattr("minecraft_realtime.docker_backend.urlopen", open_request)
+    with pytest.raises(TimeoutError):
+        backend.action({"id": "release_all"})
+    with pytest.raises(TimeoutError):
+        backend.frame()
+    with pytest.raises(TimeoutError):
+        backend.release()
+    assert calls == [("/action", 300), ("/frame.jpg", 2), ("/release", 2)]
+
 
 JPEG = b"\xff\xd8fake-complete-test-jpeg\xff\xd9"
 
@@ -139,6 +159,63 @@ def service(tmp_path):
                            network_factory=FakeNetwork)
     yield value
     value.shutdown()
+
+
+def test_five_second_old_state_waits_for_recovery_and_fresh_state_resets_grace(service, monkeypatch):
+    monkeypatch.setattr(Session, "_monitor", lambda self: None)
+    monkeypatch.setattr("minecraft_realtime.session.time", SimpleNamespace(time=service.clock))
+    sid, *_ = start(service, timeout=3600)
+    session = service.sessions[sid]
+    snapshot = session.backend.state
+    session.backend.read_state = lambda: (snapshot, [])
+    snapshot["time_ms"] = service.clock() * 1000
+    snapshot["counters"]["crafted"]["minecraft:wooden_pickaxe"] = 1
+    service.clock.value += 5
+    session.poll()
+    assert session.result is None
+    service.clock.value += 594
+    assert not session.action({"id": "release_all"})["observation"]["terminal"]
+
+    snapshot["counters"]["crafted"].clear()
+    snapshot["time_ms"] = service.clock() * 1000 - 4999
+    session.poll()
+    service.clock.value += 599
+    session.poll()
+    assert session.result is None
+    service.clock.value += 1
+    session.poll()
+    assert session.result["reason"] == "telemetry_unavailable"
+    snapshot["time_ms"] = service.clock() * 1000
+    assert session.action({"id": "release_all"})["observation"]["terminal"]
+    assert len(session.backend.actions) == 1
+
+
+def test_periodic_capture_allows_600_seconds_of_failed_requests(service, monkeypatch):
+    capture = Session._capture
+    monkeypatch.setattr(Session, "_capture", lambda self: None)
+    monkeypatch.setattr(Session, "_monitor", lambda self: None)
+    sid, *_ = start(service, timeout=3600)
+    session = service.sessions[sid]
+    # V1 counts a successful fetch of the same sequence as recovery.
+    steps = iter([(599, False), (0, True), (599, False), (1, False)])
+    results = []
+
+    def frame():
+        results.append(session.result)
+        step = next(steps, None)
+        if step is None:
+            session.stop_event.set()
+            return JPEG, 2, time.time()
+        elapsed, ok = step
+        service.clock.value += elapsed
+        if not ok:
+            raise TimeoutError()
+        return JPEG, 1, time.time()
+
+    session.backend.frame = frame
+    capture(session)
+    assert results[:-1] == [None] * 4
+    assert results[-1]["reason"] == "capture_unavailable"
 
 
 def test_timeout_is_recorded_while_idle_and_next_action_is_terminal(service):
