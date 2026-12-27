@@ -9,6 +9,7 @@ import time
 from typing import Any, Callable, Iterable
 
 from .catalog import validate_rule
+from .settings import UNAVAILABLE_TIMEOUT_SECONDS
 
 
 def _inventory(stacks: list[dict[str, Any]], *, equipped: bool = False) -> Counter:
@@ -35,6 +36,7 @@ class TaskEvaluator:
             raise ValueError("Evaluation requires a connected player and server session")
         self.task, self.baseline = deepcopy(task), deepcopy(baseline)
         self.clock, self.started = clock, clock()
+        self.last_fresh_at = self.started
         self.minecraft_task_timeout_seconds = minecraft_task_timeout_seconds
         self.deadline = self.started + minecraft_task_timeout_seconds
         self.result: dict[str, Any] | None = None
@@ -63,6 +65,11 @@ class TaskEvaluator:
     def invalidate(self, reason: str) -> dict[str, Any]:
         self.tick()
         return self._finish("invalid", reason)
+
+    def telemetry_unavailable(self) -> dict[str, Any] | None:
+        if self.clock() - self.last_fresh_at >= UNAVAILABLE_TIMEOUT_SECONDS:
+            return self.invalidate("telemetry_unavailable")
+        return self.tick()
 
     def cancel(self) -> dict[str, Any]:
         self.tick()
@@ -137,7 +144,7 @@ class TaskEvaluator:
     def observe(self, state: dict[str, Any], events: Iterable[dict[str, Any]] = (), *, fresh: bool = True) -> dict[str, Any] | None:
         if self.tick() is not None:
             return self.result
-        if not fresh or state.get("telemetry_error") or not state.get("server_running", True):
+        if state.get("telemetry_error") or not state.get("server_running", True):
             return self.invalidate("telemetry_unavailable")
         if state.get("session_id") != self.baseline["session_id"]:
             return self.invalidate("server_session_changed")
@@ -148,6 +155,11 @@ class TaskEvaluator:
         self._events(events)
         if self.terminal:
             return self.result
+        # The event reader may have advanced while the snapshot was stale.
+        # Retain those transitions, but wait for fresh state before scoring.
+        if not fresh:
+            return self.telemetry_unavailable()
+        self.last_fresh_at = self.clock()
         if state.get("hardcore") and state.get("counters", {}).get("deaths", 0) > self.baseline.get("counters", {}).get("deaths", 0):
             return self._finish("failed", "hardcore_death")
         if self._matches(self.task["success"], state):

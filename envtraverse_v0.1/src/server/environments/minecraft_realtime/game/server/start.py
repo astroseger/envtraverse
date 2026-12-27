@@ -33,6 +33,8 @@ def main():
         "allow-nether": "true", "pvp": "true", "enable-command-block": "false",
         "enable-rcon": "false", "enable-query": "false", "max-players": "1",
         "spawn-protection": "0", "view-distance": "8", "simulation-distance": "6",
+        # Let the runtime handle slow storage instead of killing a long-running tick.
+        "max-tick-time": "-1",
         "player-idle-timeout": "0", "server-port": "25565", "motd": "Real-Time Minecraft survival",
     }
     # Properties are not shell code; reject line breaks to prevent injected settings.

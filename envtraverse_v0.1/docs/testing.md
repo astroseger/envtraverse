@@ -30,6 +30,24 @@ For the controller and agent tests alone:
 to keep similarly named test modules distinct. Image tests read the checked-in
 configuration examples under `run_config_examples/`, not local run configs.
 
+## Minecraft keyboard rollover
+
+The optional test uses Docker and a local JDK with `javac` 11 or later. Build
+both default client images, then run the test from the repository root.
+
+```bash
+for env in minecraft_realtime minecraft_realtime_v2; do
+  game="src/server/environments/$env/game"
+  docker build -t "${env//_/-}-client" -f "$game/client/Dockerfile" "$game"
+done
+RUN_MINECRAFT_GLFW_TESTS=1 .venv-tests/bin/python -m pytest -q tests/test_minecraft_glfw.py
+```
+
+Each test runs in an isolated client container with a private Xvfb display.
+It sends synthetic X11 timestamps across rollover and checks the Java key
+callbacks for all 21 controls, including duplicate and stale events. It
+leaves the host clock unchanged and requires no Minecraft login or game server.
+
 ## Independent projects
 
 Terminal-Bench's host runtime and the vendored Labyrinth project have their own

@@ -41,6 +41,12 @@ Fabric and uses a Gradle cache for compilation. The client locks its Python
 dependencies, including PortableMC 5.0.6. Ubuntu packages use the versions
 available when the system package layer is built.
 
+The client builds [GLFW 3.4](https://github.com/glfw/glfw/releases/tag/3.4) from
+checksum-verified source with a [small X11 patch](game/client/glfw-x11-rollover.patch).
+This keeps previously used keys working when the X11 millisecond counter wraps
+every 49.7 days of host uptime. The game loads the patched library from
+`/opt/envtraverse/libglfw.so`. See the [keyboard regression test](../../../../docs/testing.md#minecraft-keyboard-rollover).
+
 Docker caches Minecraft assets and server libraries before copying runtime code.
 Ordinary code edits reuse those downloads. A cold or cleared cache, or a change
 to an installation step or its inputs, can require downloading artifacts again.
@@ -123,6 +129,22 @@ Exiting/disconnecting or restarting a game invalidates the attempt. Escape is
 available for ordinary menus and respawning, so disconnects are detected rather
 than prevented by hiding the game's controls. Runtime failures are recorded
 separately from ordinary task failure.
+
+### Temporary delays during play
+
+The evaluator waits up to 600 seconds from its last fresh observation before
+invalidating a session for stale telemetry. A snapshot five seconds old or
+older cannot score a goal. The evaluator keeps incoming gameplay events and
+resumes scoring when a fresh snapshot arrives. The task clock keeps running.
+An explicit telemetry error, a failed telemetry read, or a disconnect can
+still invalidate the session immediately.
+
+Repeated capture failures have a separate 600-second limit. The input bridge
+allows 300 seconds for an action acknowledgement. The default runtime request
+timeout is `max(startup_timeout_seconds, 600) + 60` seconds unless overridden
+by `request_timeout_seconds`. The Minecraft server's long-tick watchdog is
+disabled (`max-tick-time=-1`). Slow synchronous writes can still delay actions
+and game ticks.
 
 ## Agent interface
 

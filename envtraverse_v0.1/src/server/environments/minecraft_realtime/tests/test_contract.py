@@ -60,6 +60,12 @@ def test_task_timeout_can_exceed_seven_days():
     assert settings.minecraft_task_timeout_seconds == timeout
 
 
+def test_runtime_request_timeout_covers_outages_and_respects_overrides():
+    assert EnvironmentManager({"startup_timeout_seconds": 10}).client.timeout == 660
+    assert EnvironmentManager({"startup_timeout_seconds": 900}).client.timeout == 960
+    assert EnvironmentManager({"request_timeout_seconds": 400}).client.timeout == 400
+
+
 @pytest.mark.parametrize("value", [0, 5, 15, 255, 270, 20.0, "20", True])
 def test_render_fps_rejects_unsupported_values(value):
     with pytest.raises(ValueError, match="render_fps must be an integer multiple of 10"):

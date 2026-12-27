@@ -265,13 +265,33 @@ def test_respawn_allowed_but_hardcore_death_fails():
     ({"telemetry_error": True}, "telemetry_unavailable"),
     ({"server_running": False}, "telemetry_unavailable"),
 ])
-def test_invalid_attempt_remains_invalid_after_recovery(change, reason):
+@pytest.mark.parametrize("fresh", [True, False])
+def test_invalid_attempt_remains_invalid_after_recovery(change, reason, fresh):
     check, _ = evaluator()
     current = state()
     current.update(change)
-    result = check.observe(current)
+    result = check.observe(current, fresh=fresh)
     assert result["status"] == "invalid" and result["reason"] == reason
     assert check.observe(state()) is result
+
+
+def test_stale_snapshot_cannot_score_but_events_survive_until_recovery():
+    check, _ = evaluator("craft_eyes_of_ender")
+    stale = state()
+    stale["counters"]["crafted"]["minecraft:ender_eye"] = 12
+    assert check.observe(stale, fresh=False) is None
+    first = event("craft", {"item": "minecraft:ender_eye", "count": 6})
+    second = event("craft", {"item": "minecraft:ender_eye", "count": 6}, seq=12)
+    assert check.observe(state(), [first, second], fresh=False) is None
+    assert check.observe(state())["success"]
+
+
+def test_stale_telemetry_does_not_extend_task_deadline():
+    check, clock = evaluator(timeout=30)
+    clock.value = 10
+    assert check.observe(state(), fresh=False) is None
+    clock.value = 30
+    assert check.observe(state(), fresh=False)["reason"] == "minecraft_task_timeout"
 
 
 @pytest.mark.parametrize("rule", [
