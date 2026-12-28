@@ -1,7 +1,7 @@
 FROM python:3.12-slim-bookworm
 
 # Keep this in sync with src/agents/iter_agent_native_v1/Dockerfile.
-ARG ITER_COMMIT=2e7891aed52c089eb990e3a2d9d4cbbfb0484870
+ARG ITER_COMMIT=f50cb5dc628a18ba7a6a3758b618d69248beb66d
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates git \
     && rm -rf /var/lib/apt/lists/* \

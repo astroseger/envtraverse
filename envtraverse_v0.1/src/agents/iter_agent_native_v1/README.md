@@ -1,7 +1,7 @@
 # Native Iter v1
 
 `iter_agent_native_v1` runs Iter's [`chatgpt-subscription-pr` branch](https://github.com/astroseger/iter/tree/chatgpt-subscription-pr).
-The agent and account images both pin [commit 2e7891a](https://github.com/astroseger/iter/commit/2e7891aed52c089eb990e3a2d9d4cbbfb0484870).
+The agent and account images both pin [commit f50cb5d](https://github.com/astroseger/iter/commit/f50cb5dc628a18ba7a6a3758b618d69248beb66d).
 The agent image accepts a full Git commit hash in `agent_docker_build_args.ITER_COMMIT`.
 
 ## Run the counter example
