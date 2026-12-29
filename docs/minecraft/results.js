@@ -1,3 +1,13 @@
+// Preserve links from the combat report and earlier versions of the page.
+function revealResults() {
+  const target = document.getElementById(location.hash.slice(1));
+  const results = document.getElementById("results");
+  if (results.contains(target)) results.open = true;
+}
+
+revealResults();
+window.addEventListener("hashchange", revealResults);
+
 // The static table shows the full five-day results even without JavaScript.
 async function enableTimeComparison() {
   const response = await fetch("runs.csv");
