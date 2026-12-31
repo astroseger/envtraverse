@@ -50,8 +50,8 @@
         <div class="label">Real-time Minecraft · Preliminary results</div>
         <h1>Can a slow language model develop its own <em>reflexes?</em></h1>
         <p class="lead"><strong>An agent may not need to think as fast as it needs to act.</strong> A relatively slow but capable agent could develop and coordinate faster subagents that perceive and react on its behalf. This idea is particularly relevant to robotics, where the world keeps moving while a language model thinks.</p>
-        <p>We explored this idea in real-time Minecraft. Our <a href="../#protocol">environment-agnostic agent</a> can run unchanged across different environments. It played Minecraft using only the screen, keyboard and mouse, with no Minecraft-specific code or internet access.</p>
-        <p>With GPT-6.3 Astra, the agent <strong>defeated the Ender Dragon on both Normal and Hard difficulty</strong>, starting from scratch in Survival mode.</p>
+        <p>We explored this idea in real-time Minecraft. Our <a href="../#protocol">environment-agnostic agent</a> can run unchanged across different environments. It played Minecraft using only the screen, keyboard and mouse. We gave it no Minecraft-specific code or internet access. It wrote its own tools as it played.</p>
+        <p class="dragon-win">Starting from scratch in Survival mode, our GPT-6.3 Astra agent <strong>defeated the Ender Dragon on both Normal and Hard difficulty</strong>.</p>
         <p>On Hard, it took <strong>46 hours</strong> just to reach the End. Two hours later, it won the fight with only a stone axe in its inventory.</p>
         <div class="calls">
           <a class="button primary" href="./dragon/">How it beat the dragon <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
@@ -129,7 +129,8 @@
       <div>
         <div class="label">Three models · 33 attempts</div>
         <h2>Signs of rapid progress</h2>
-        <p>In an earlier experiment, we tested three models with our standard agent. The median time to craft a diamond pickaxe fell from <strong>4h 14m to 44m</strong>.</p>
+        <p>In an earlier experiment, we compared three models on four other Minecraft tasks using our standard agent. All 33 attempts started on the same map.</p>
+        <p>The median time to craft a diamond pickaxe fell from <strong>4h&nbsp;14m to 44m</strong>. Four of the five GPT-6.3 Astra runs beat the fastest GPT-6 Astra time.</p>
       </div>
       <div class="plot">
         <table class="speed" aria-label="Standard agent. Median time to craft a diamond pickaxe and ghast hunts won within five days">
@@ -154,7 +155,7 @@
             </tr>
           </tbody>
         </table>
-        <p class="micro"><strong>GPT-6.3 Astra completed all 12 attempts</strong> across four tasks.</p>
+        <p class="micro"><strong>GPT-6.3 Astra succeeded in all 12 attempts</strong> across four tasks.</p>
       </div>
       <details id="results">
         <summary>Compare all four tasks <span class="expand" aria-hidden="true"></span></summary>
@@ -198,7 +199,7 @@
           </div>
           <div class="observations">
             <h3>What changed across models?</h3>
-            <p>All 13 pickaxe attempts succeeded. The median covers four runs each for GPT-6 and GPT-6.2 and five for GPT-6.3.</p>
+            <p>All 13 pickaxe attempts used the same Codex version and succeeded. The median covers four runs each for GPT-6 and GPT-6.2 and five for GPT-6.3.</p>
             <p>With GPT-6.3 Astra the agent finished all four ghast and blaze hunts within 60 hours. GPT-6.2 Astra finished two of five by then.</p>
             <p id="outcomes">A dash means no attempt. <span id="disconnect">One GPT-6.2 ghast run ended in a disconnect, which counted as a failure.</span> Another timed out at 120 hours.</p>
             <p>These small samples suggest rapid improvement on this map. The first batches used an earlier Codex version. The dragon runs used a different agent setup and are separate from these totals.</p>
