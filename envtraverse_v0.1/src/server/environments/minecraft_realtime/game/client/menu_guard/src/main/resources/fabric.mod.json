@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "minecraft_realtime_menu_guard",
+  "version": "1.0.0",
+  "name": "Real-Time Minecraft menu guard",
+  "environment": "client",
+  "entrypoints": {"client": ["io.minecraftrealtime.menu.MenuGuard"]},
+  "mixins": ["minecraft-realtime-menu-guard.mixins.json"],
+  "depends": {"fabricloader": "0.16.10", "minecraft": "1.21.1", "java": ">=21"}
+}

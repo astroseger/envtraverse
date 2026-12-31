@@ -26,7 +26,7 @@ class Session:
     def __init__(self, *, session_id: str, owner_token: str, task: dict, settings,
                  run_root: Path, directory: Path, accept_eula: bool = False,
                  backend_factory=DockerBackend, clock=time.monotonic, viewer_url: str | None = None,
-                 resources: dict | None = None):
+                 resources: dict | None = None, evaluator_factory=TaskEvaluator):
         self.session_id, self.owner_token = session_id, owner_token
         self.task, self.settings, self.directory = task, settings, directory
         self.clock, self.viewer_url = clock, viewer_url
@@ -44,6 +44,7 @@ class Session:
         self.closing = self.closed = self.started = False
         self.close_requested = False
         self.cleanup_failed = False
+        self.evaluator_factory = evaluator_factory
         self.evaluator = None
         self.last_state = None
         self.result = None
@@ -116,8 +117,8 @@ class Session:
             with self.lock:
                 if self.closing:
                     raise RuntimeError("Session closed during startup")
-                self.evaluator = TaskEvaluator(self.task, baseline,
-                                              self.settings.minecraft_task_timeout_seconds, clock=self.clock)
+                self.evaluator = self.evaluator_factory(
+                    self.task, baseline, self.settings.minecraft_task_timeout_seconds, clock=self.clock)
                 self.last_state = baseline
                 self.started = True
                 self.metadata.update(status="running", ready_at=time.time(),

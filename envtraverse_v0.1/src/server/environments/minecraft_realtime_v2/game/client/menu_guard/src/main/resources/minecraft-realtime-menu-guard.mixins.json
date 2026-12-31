@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "io.minecraftrealtime.menu.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["DeathScreenMixin", "GameMenuScreenMixin"],
+  "injectors": {"defaultRequire": 1}
+}

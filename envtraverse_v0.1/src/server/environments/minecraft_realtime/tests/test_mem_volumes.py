@@ -198,9 +198,18 @@ def test_ram_publication_failure_fails_startup_without_waiting_for_deadline(tmp_
         backend.start()
 
 
+@pytest.mark.parametrize("guard", [{}, {"menu_guard_version": 0}])
+def test_running_client_requires_menu_guard(tmp_path, monkeypatch, guard):
+    backend = memory_backend(tmp_path)
+    stub_start(backend, monkeypatch, {"capture_ready": True, "client": {"state": "running", **guard},
+                                     "latest_frame_path": MEMORY_FRAME_PATH, "latest_frame_ready": True})
+    with pytest.raises(RuntimeError, match="menu guard.*MC_CLIENT_IMAGE"):
+        backend.start()
+
+
 def test_ram_start_waits_until_frame_is_published(tmp_path, monkeypatch):
     backend = memory_backend(tmp_path)
-    health = {"capture_ready": True, "client": {"state": "running"},
+    health = {"capture_ready": True, "client": {"state": "running", "menu_guard_version": 1},
               "latest_frame_path": MEMORY_FRAME_PATH, "latest_frame_ready": False}
     stub_start(backend, monkeypatch, health)
     responses = []

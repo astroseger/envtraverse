@@ -195,11 +195,14 @@ class DockerBackend:
                 client = health.get("client", {})
                 if client.get("state") in {"exited", "error"}:
                     raise self.startup_failure("client", client.get("exit_code"))
+                if client.get("state") == "running" and client.get("menu_guard_version") != 1:
+                    raise RuntimeError("Minecraft client did not confirm the menu guard. "
+                                       "Rebuild the client or update MC_CLIENT_IMAGE.")
                 state, events = self.read_state()
                 self.startup_events.extend(events)
                 if (health.get("capture_ready")
                         and (self.frame_volume is None or health.get("latest_frame_ready") is True)
-                        and health.get("client", {}).get("state") == "running"
+                        and client.get("state") == "running"
                         and state.get("connected")
                         and state.get("server_running") and not state.get("telemetry_error")
                         and abs(time.time() - state.get("time_ms", 0) / 1000) < 5):

@@ -36,10 +36,16 @@ tests, host code and experiment configuration are outside the images' inputs.
 Set `MC_SERVER_IMAGE` or `MC_CLIENT_IMAGE` to a custom local tag or image ID to
 manage that image yourself. The other default image still builds automatically.
 
-Both images pin their bases by digest and use Minecraft 1.21.1. The server pins
-Fabric and uses a Gradle cache for compilation. The client locks its Python
-dependencies, including PortableMC 5.0.6. Ubuntu packages use the versions
-available when the system package layer is built.
+Both images pin their bases by digest and use Minecraft 1.21.1 with Fabric
+Loader 0.16.10. The server runs the observer. The client loads only the
+[menu guard](game/client/menu_guard) and needs no Fabric API. The client image
+includes the Fabric launch profile and locks its Python dependencies, including
+PortableMC 5.0.6. Ubuntu packages use the versions available when the system
+package layer is built.
+
+The client verifies both menu modifications before reporting readiness for
+each launch. Older custom client images must be rebuilt. The host checks
+`menu_guard_version` in client health before starting a session.
 
 The client builds [GLFW 3.4](https://github.com/glfw/glfw/releases/tag/3.4) from
 checksum-verified source with a [small X11 patch](game/client/glfw-x11-rollover.patch).
@@ -125,10 +131,16 @@ agent is thinking: an existing task result is preserved, otherwise the unfinishe
 task is cancelled. Closing one session keeps the runtime and other games running.
 Both server timers are disabled when omitted.
 
-Exiting/disconnecting or restarting a game invalidates the attempt. Escape is
-available for ordinary menus and respawning, so disconnects are detected rather
-than prevented by hiding the game's controls. Runtime failures are recorded
-separately from ordinary task failure.
+The client removes **Title Screen** from the death screen and **Disconnect**
+from the pause menu and blocks the corresponding exit handlers. This keeps
+inventory clicks sent just after death from accidentally quitting the game.
+Escape and other menu controls remain available. Respawn keeps its normal
+position and 20-tick delay. A script that continues after death can still
+click Respawn. Hardcore death still fails the task.
+
+An actual disconnect or restart still invalidates the attempt. There is no
+automatic reconnect. Runtime failures are recorded separately from ordinary
+task failure.
 
 ### Temporary delays during play
 
@@ -313,6 +325,17 @@ That helper creates its own disposable session, uses operator commands only to
 prepare the crafting fixture, then crafts two wooden pickaxes using normal GUI
 actions. It verifies that the recipe preview earns no credit and shift-click
 crafting credits both outputs. It closes its session afterwards.
+
+To test the client menus against the same runtime, run
+
+```bash
+PYTHONPATH=src/server/environments python3 -m minecraft_realtime.tests.live_menu_guard \
+  --run-root /path/to/experiment
+```
+
+This creates a disposable session, tests the old exit coordinates and keyboard
+navigation, then verifies that a server kick still invalidates the attempt.
+The session's `menu-validation/` directory contains screenshots and a report.
 
 Validation includes a fresh installation with empty asset storage, actual GUI
 crafting, two simultaneous games, and the complete timeout/spectator smoke. Frame

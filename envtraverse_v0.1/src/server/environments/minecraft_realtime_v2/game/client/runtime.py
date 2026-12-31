@@ -17,12 +17,14 @@ import sys
 import time
 import uuid
 
-from .install_assets import cached_assets_ready
+from .install_assets import CLIENT_VERSION, MINECRAFT_VERSION, cached_assets_ready
 from .options import configured_render_fps
 
 
 DATA = Path(os.environ.get("CLIENT_DATA_DIR", "/data/client"))
 STATUS = Path(os.environ.get("CLIENT_STATUS_PATH", "/run/client/status.json"))
+MENU_GUARD = Path("/opt/envtraverse/menu-guard.jar")
+GUARD_MARKER = Path("/run/client/menu-guard")
 ASSET_INSTALL_ATTEMPTS = 3
 
 
@@ -47,18 +49,18 @@ def launch_command() -> list[str]:
     if mode not in {"offline", "microsoft"}:
         raise ValueError("AUTH_MODE must be offline or microsoft")
     # Pin the protocol/game version alongside the server observer.
-    version = os.getenv("MINECRAFT_VERSION", "1.21.1")
-    if version != "1.21.1":
+    if os.getenv("MINECRAFT_VERSION", MINECRAFT_VERSION) != MINECRAFT_VERSION:
         raise ValueError("This runtime and observer are validated for Minecraft 1.21.1")
     port = int(os.getenv("SERVER_PORT", "25565"))
     if not 1 <= port <= 65535:
         raise ValueError("SERVER_PORT is out of range")
     args = launcher_base() + [
-        "start", version, "--mc-dir", str(DATA / "minecraft"),
+        "start", CLIENT_VERSION, "--mc-dir", str(DATA / "minecraft"),
         "--jvm", "/opt/java/openjdk/bin/java",
         # Select the rollover-safe GLFW without replacing Minecraft's managed JARs.
         f"--jvm-arg=-Xms512M,-Xmx{os.getenv('CLIENT_MEMORY', '2G')},"
-        "-Dorg.lwjgl.glfw.libname=/opt/envtraverse/libglfw.so",
+        "-Dorg.lwjgl.glfw.libname=/opt/envtraverse/libglfw.so,"
+        f"-Dfabric.addMods={MENU_GUARD}",
         "--resolution", f"{width}x{height}",
         "--join-server", os.getenv("SERVER_HOST", "server"),
         "--join-server-port", str(port), "--username", player,
@@ -114,7 +116,8 @@ class Runtime:
             target = (DATA / "logs" / log_name).open("ab", buffering=0)
             self.log_files.append(target)
         child = subprocess.Popen(argv, stdout=target, stderr=subprocess.STDOUT,
-                                 start_new_session=True)
+                                 start_new_session=True,
+                                 env=dict(os.environ, ENVTRAVERSE_LAUNCH_ID=self.session_id))
         self.children.append(child)
         return child
 
@@ -194,7 +197,17 @@ class Runtime:
                 return False
         return False
 
+    def menu_guard_ready(self) -> bool:
+        # Fabric can initialize after the window opens. Ignore stale markers
+        # from an earlier launch, even if a container was restarted in place.
+        try:
+            return GUARD_MARKER.read_text() == f"1 {self.session_id}"
+        except FileNotFoundError:
+            return False
+
     def run(self) -> int:
+        if not MENU_GUARD.is_file():
+            raise RuntimeError(f"Minecraft menu guard is missing: {MENU_GUARD}")
         width, height = dimensions()
         command = launch_command()  # Validate config before starting any children.
         configure_options()
@@ -236,7 +249,7 @@ class Runtime:
                 self.status("exited", exit_code=code)
                 print(f"Minecraft/launcher exited ({code}); observation API remains available", flush=True)
                 exit_recorded = True
-            elif code is None and not window_found:
+            elif code is None and not window_found and self.menu_guard_ready():
                 found = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "Minecraft"],
                                        capture_output=True, text=True)
                 if found.returncode == 0 and found.stdout.strip():
@@ -244,7 +257,7 @@ class Runtime:
                     subprocess.run(["xdotool", "windowmove", window_id, "0", "0",
                                     "windowsize", window_id, str(width), str(height),
                                     "windowactivate", "--sync", window_id], check=False)
-                    self.status("running", pid=game.pid, window_id=window_id)
+                    self.status("running", pid=game.pid, window_id=window_id, menu_guard_version=1)
                     window_found = True
             time.sleep(0.5)
         self.status("stopped")

@@ -32,12 +32,15 @@ def _observation(raw: dict[str, Any]) -> Observation:
 
 
 class EnvironmentManager:
+    settings_type = Settings
+    validate_action = staticmethod(validate_action)
+
     def __init__(self, parameters: dict[str, Any] | None = None):
         parameters = {} if parameters is None else parameters
         if not isinstance(parameters, dict):
             raise ValueError("Expected a dictionary of minecraft_realtime_v2 environment parameters")
         adapter_keys = {"socket_path", "session_id", "request_timeout_seconds"}
-        self.settings = Settings.from_dict({key: value for key, value in parameters.items() if key not in adapter_keys})
+        self.settings = self.settings_type.from_dict({key: value for key, value in parameters.items() if key not in adapter_keys})
         path = parameters.get("socket_path", os.environ.get("MC_RUNTIME_SOCKET", "/run/minecraft-realtime/runtime.sock"))
         if not isinstance(path, str) or not os.path.isabs(path) or "\0" in path:
             raise ValueError("socket_path must be an absolute pathname")
@@ -89,7 +92,7 @@ class EnvironmentManager:
         if self._terminal:
             raise InvalidActionError("The environment is terminal")
         try:
-            action = validate_action(action, width=self.settings.width, height=self.settings.height)
+            action = self.validate_action(action, width=self.settings.width, height=self.settings.height)
             raw = self._call("action", action=action)
             result = _observation(raw["observation"])
         except RuntimeFault as exc:

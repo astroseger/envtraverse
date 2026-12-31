@@ -444,13 +444,14 @@ are filenames without `.json`. No environment API key is needed.
 
 ### Real-Time Minecraft
 
-Choose the environment in `run_config.yaml`. Both versions use Minecraft Java
+Choose the environment in `run_config.yaml`. All three environments use Minecraft Java
 1.21.1, the same task catalog, and the same launcher.
 
-| Environment | Capture and telemetry | Example |
+| Environment | Behavior | Example |
 | --- | --- | --- |
 | [`minecraft_realtime`](../../src/server/environments/minecraft_realtime/README.md) | Periodic capture at `capture_fps`, synchronous telemetry | [Original YAML](../../run_config_examples/run_config_minecraft_realtime.yaml) |
 | [`minecraft_realtime_v2`](../../src/server/environments/minecraft_realtime_v2/README.md) | Capture on display changes, asynchronous telemetry | [v2 YAML](../../run_config_examples/run_config_minecraft_realtime_v2.yaml) |
+| [`minecraft_realtime_endless_hardcore_v2`](../../src/server/environments/minecraft_realtime_endless_hardcore_v2/README.md) | v2 with one life per world and a `retry` action after death | [Endless YAML](../../run_config_examples/run_config_minecraft_realtime_endless_hardcore_v2.yaml) |
 
 Copy the selected example into a fresh run root, edit the account and tasks,
 and launch after accepting the [Minecraft EULA](https://www.minecraft.net/eula).
@@ -463,7 +464,7 @@ python3 run_controller_mc.py --run-root /path/to/experiment --accept-eula
 For a controlled comparison, keep the agent, seed, task, and `render_fps` the
 same. The original example uses 10 FPS and the v2 example uses 20 FPS. V2
 ignores `capture_fps`. Keep the socket mount and use separate run roots.
-When running both at once, pass `--spectator-port 0` to select a free port.
+For concurrent runs, pass `--spectator-port 0` to select a free port.
 
 For each new Minecraft run, `run/runner.log` records the environment name and,
 when available, the Git commit and whether the environment directory had local

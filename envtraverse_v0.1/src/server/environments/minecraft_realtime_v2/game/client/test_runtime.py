@@ -10,16 +10,34 @@ from unittest.mock import Mock, patch
 
 from . import runtime
 from . import install_assets
+from .test_install_assets import layout
 
 
 class RuntimeConfigTests(unittest.TestCase):
     def test_game_jvm_uses_patched_glfw_and_configured_heap(self):
         with patch.dict(os.environ, {"CLIENT_MEMORY": "3G"}):
             command = runtime.launch_command()
+        self.assertEqual(command[command.index("start") + 1], "fabric:1.21.1:0.16.10")
         args = next(arg for arg in command if arg.startswith("--jvm-arg="))
         self.assertEqual(args.removeprefix("--jvm-arg=").split(","), [
             "-Xms512M", "-Xmx3G", "-Dorg.lwjgl.glfw.libname=/opt/envtraverse/libglfw.so",
+            "-Dfabric.addMods=/opt/envtraverse/menu-guard.jar",
         ])
+
+    def test_menu_guard_marker_must_match_version_and_current_launch(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(runtime, "GUARD_MARKER", Path(directory) / "ready"):
+            client = runtime.Runtime()
+            self.assertFalse(client.menu_guard_ready())
+            for contents in ("1 previous-launch", f"0 {client.session_id}", ""):
+                runtime.GUARD_MARKER.write_text(contents)
+                self.assertFalse(client.menu_guard_ready())
+            runtime.GUARD_MARKER.write_text(f"1 {client.session_id}")
+            self.assertTrue(client.menu_guard_ready())
+
+    def test_missing_mod_fails_before_display_or_game_launch(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(runtime, "MENU_GUARD", Path(directory) / "missing"):
+            with self.assertRaisesRegex(RuntimeError, "menu guard is missing"):
+                runtime.Runtime().run()
 
     def test_auth_is_explicit_and_uses_same_persistent_database(self):
         with patch.dict(os.environ, {"AUTH_MODE": "offline", "PLAYER_NAME": "TestPlayer"}):
@@ -98,7 +116,7 @@ class AssetPreparationTests(unittest.TestCase):
         return client
 
     def run_client(self, client):
-        with patch.object(runtime, "configure_options"), \
+        with patch.object(runtime, "MENU_GUARD", Path(__file__)), patch.object(runtime, "configure_options"), \
              patch.object(runtime.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="")), \
              patch.object(runtime.time, "sleep"):
             return client.run()
@@ -158,11 +176,7 @@ class AssetPreparationTests(unittest.TestCase):
 
     def test_matching_image_assets_skip_installer_and_launch_once(self):
         root = self.directory / "minecraft"
-        for directory in ("assets/indexes", "libraries", "versions/1.21.1"):
-            (root / directory).mkdir(parents=True)
-        (root / "assets/indexes/17.json").write_text("{}")
-        (root / "versions/1.21.1/1.21.1.json").write_text("{}")
-        (root / "versions/1.21.1/1.21.1.jar").write_bytes(b"jar")
+        layout(root)
         (root / install_assets.STAMP_NAME).write_text(json.dumps(install_assets.STAMP))
         client = self.client([])
         self.assertEqual(self.run_client(client), 0)

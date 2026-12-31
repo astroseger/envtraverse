@@ -73,7 +73,7 @@ def test_started_backend_records_network_and_its_specific_server(tmp_path, monke
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=json.dumps(containers)))
     monkeypatch.setattr(game, "check_startup_containers", lambda images: None)
     monkeypatch.setattr(game, "request", lambda *a, **kw:
-                        (b'{"capture_ready":true,"client":{"state":"running"}}', {}))
+                        (b'{"capture_ready":true,"client":{"state":"running","menu_guard_version":1}}', {}))
     monkeypatch.setattr(game, "read_state", lambda:
                         ({"connected": True, "server_running": True, "time_ms": time.time() * 1000}, []))
     monkeypatch.setattr(game, "frame", lambda: (b"jpeg", 1, time.time()))
