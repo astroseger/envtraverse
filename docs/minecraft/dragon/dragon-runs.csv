@@ -1,0 +1,4 @@
+run,session_id,model,agent,minecraft_environment,seed,difficulty,task,outcome,elapsed_seconds,first_nether_seconds,first_end_seconds,deaths,deaths_in_end,blaze_kills,enderman_kills,eyes_crafted,keyboard_restored_by_researchers,display_name,archive_path
+02,f9c99759d9184849bc04111905c75777,gpt-6.3-astra,realtime_agent_v1_08_wstop3,minecraft_realtime_v2_precursor,123456,normal,kill_ender_dragon,goal_achieved,218190,19648,185524,210,104,19,31,14,true,Dragon run 02,run02_dragon_test1/
+03,2cd371cc2b6247c1bc073588606921b9,gpt-6.3-astra,realtime_agent_v1_08_wstop3,minecraft_realtime,123456,normal,kill_ender_dragon,goal_achieved,126984,8395,105390,139,29,25,0,16,true,Dragon run 03,run03_dragon_v1/
+06,cce55070f7094d5481347f10c364a4ff,gpt-6.3-astra,realtime_agent_v1_08_wstop3,minecraft_realtime_v2,123456,hard,kill_ender_dragon,goal_achieved,174300,9865,166520,166,33,24,0,14,false,Dragon run 06,run06_dragon_hard_v2/

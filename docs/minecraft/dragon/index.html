@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How the agent defeated the Ender Dragon | Minecraft · EnvTraverse</title>
+  <meta name="description" content="In three real-time Minecraft games lasting 35 to 61 hours, a GPT-6.3 Astra agent wrote programs to react in milliseconds and found ways to make timing less critical.">
+  <link rel="canonical" href="https://astroseger.github.io/envtraverse/minecraft/dragon/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How the agent defeated the Ender Dragon">
+  <meta property="og:description" content="In three real-time Minecraft games lasting 35 to 61 hours, a GPT-6.3 Astra agent wrote programs to react in milliseconds and found ways to make timing less critical.">
+  <meta property="og:url" content="https://astroseger.github.io/envtraverse/minecraft/dragon/">
+  <meta property="og:image" content="https://astroseger.github.io/envtraverse/minecraft/dragon/6-victory.jpg">
+  <meta property="og:image:width" content="960">
+  <meta property="og:image:height" content="540">
+  <meta property="og:image:alt" content="The Ender Dragon bursts into purple light as the player earns Free the End with a stone axe.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../assets/agent.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../minecraft.css">
+  <link rel="stylesheet" href="dragon.css">
+  <script src="../gallery.js" defer></script>
+  <script src="timeline.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../../">
+        <img src="../../assets/agent.svg" alt="" width="40" height="36">EnvTraverse
+      </a>
+      <nav aria-label="Minecraft experiments">
+        <a href="../">Overview</a>
+        <a href="./" aria-current="page">Dragon runs</a>
+        <a href="../#comparison">Models</a>
+        <a href="../combat/">Combat</a>
+      </nav>
+      <a class="button github" href="https://github.com/astroseger/envtraverse">
+        <svg aria-hidden="true"><use href="../../assets/icons.svg#github"/></svg>
+        GitHub
+        <svg aria-hidden="true"><use href="../../assets/icons.svg#external"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <header class="chapter dragon-intro">
+      <div class="label">Real-time Minecraft · GPT-6.3 Astra</div>
+      <h1>How the agent defeated the <em>Ender Dragon</em></h1>
+      <p class="lead">Defeating the Ender Dragon can take hours of planning. A single attack can require a split-second reaction. <strong>How can a relatively slow language model do both?</strong></p>
+      <p>In our <a href="../combat/#limits">earlier combat experiments</a>, the agent found <strong>two ways to handle time pressure</strong>. It wrote programs that could react to the screen without waiting for the language model. It also changed its surroundings to make fast reactions less necessary.</p>
+      <p>We saw both strategies again with our <a href="../../#protocol">environment-agnostic agent</a> optimized for real-time play. It started empty-handed in Survival mode and defeated the dragon in three games lasting 35 to 61 hours.</p>
+      <p class="by">Sergey Rodionov &nbsp;·&nbsp; SingularityNET &nbsp;·&nbsp; <span class="term">24–29 December 2026</span></p>
+      <div class="run-summary">
+        <a href="#battle">
+          <img width="960" height="540" src="2-021443.jpg" alt="The dragon’s purple eyes just above the crosshair.">
+          <div>
+            <div class="run-meta">Dragon run 02 · Normal <time datetime="PT60H36M30S">60h 36m</time></div>
+            <strong>Aiming in midair <svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></strong>
+            <p>A program tracked the dragon’s eyes and corrected its aim 215&nbsp;ms after pressing jump.</p>
+          </div>
+        </a>
+        <a href="#position">
+          <img width="960" height="540" src="3-070050.jpg" alt="The dragon flashes red directly above the player.">
+          <div>
+            <div class="run-meta">Dragon run 03 · Normal <time datetime="PT35H16M24S">35h 16m</time></div>
+            <strong>Holding position <svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></strong>
+            <p>The agent found a spot where it could aim straight up. It attacked in batches, checking the screen between them.</p>
+          </div>
+        </a>
+        <a href="#run06">
+          <img width="960" height="540" src="6-victory.jpg" alt="The dragon bursts into light and the Free the End message appears.">
+          <div>
+            <div class="run-meta">Dragon run 06 · Hard <time datetime="PT48H25M">48h 25m</time></div>
+            <strong>Combining both strategies <svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></strong>
+            <p>The agent held its aim steady while a program watched the screen and timed 74 axe swings.</p>
+          </div>
+        </a>
+      </div>
+      <div class="jump-links">
+        <a href="#hunting">Hunting, fishing and mining</a>
+        <a href="#run06">Fight timeline</a>
+        <a href="#routes">The journey to the End</a>
+        <a href="#missed-turn">The missed doorway</a>
+        <a href="#keyboard">Keyboard failure</a>
+        <a href="#setup">Methods and data</a>
+      </div>
+    </header>
+
+    <section id="battle" class="narrative">
+      <div class="kicker">Visual feedback</div>
+      <h2>Developing its own reflexes</h2>
+      <p class="subtitle">Minecraft kept running while the model thought. To hit a moving target, the agent could write a program that checked the screen and moved the mouse on its own. We call that a reflex.</p>
+      <div class="split scene">
+        <div role="group" aria-label="Dragon run 02. One attack sequence, sampled from archived images" class="deck">
+          <div aria-live="polite" aria-atomic="true">
+            <figure>
+              <img loading="lazy" width="960" height="540" src="2-021442.jpg" alt="The dragon approaches while the agent looks up.">
+              <figcaption>
+                <div class="frame-name">02:14:42 UTC · Approach</div>The program waited about 30 seconds for a target. It looked for purple shapes that could be the dragon’s eyes.</figcaption>
+            </figure>
+            <figure inert>
+              <img loading="lazy" width="960" height="540" src="2-021443.jpg" alt="The dragon’s head is nearly centered over the crosshair.">
+              <figcaption>
+                <div class="frame-name">02:14:43 UTC · Correction</div>The program stepped forward, jumped, checked the image again and adjusted its aim before the first swing.</figcaption>
+            </figure>
+            <figure inert>
+              <img loading="lazy" width="960" height="540" src="2-021445.jpg" alt="The dragon turns red when struck.">
+              <figcaption>
+                <div class="frame-name">02:14:45 UTC · Attack</div>The dragon flashed red. The program saw the health bar shrink and continued swinging.</figcaption>
+            </figure>
+            <figure inert>
+              <img loading="lazy" width="960" height="540" src="2-021449.jpg" alt="The health bar is now about two thirds full.">
+              <figcaption>
+                <div class="frame-name">02:14:49 UTC · Five swings</div>By the fifth swing, the health bar had dropped from about 78% to 65%. The recording cannot establish which swings connected.</figcaption>
+            </figure>
+          </div>
+          <div class="steps" hidden>
+            <button type="button" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></button>
+            <span>1 / 4</span>
+            <button type="button" aria-label="Next screenshot"><svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></button>
+          </div>
+        </div>
+        <div>
+          <div class="label">Dragon run 02 · Normal</div>
+          <h3>It corrected its aim in midair</h3>
+          <p>The agent wrote a program to look for the dragon’s purple eyes. Early versions sometimes mistook the crosshair and fireballs for eyes. The agent revised the detector and tried again.</p>
+          <p>During one attack, the program jumped, checked a fresh image and <strong>corrected its aim 215 milliseconds after pressing jump</strong>. It swung five times without waiting for another model decision.</p>
+          <details>
+            <summary>See the recorded inputs <span class="expand" aria-hidden="true"></span></summary>
+            <ol class="clocklist">
+              <li><b>0 ms</b> Turn toward the target</li>
+              <li><b>66 ms</b> Press forward</li>
+              <li><b>291 ms</b> Jump</li>
+              <li><b>506 ms</b> Correct aim</li>
+              <li><b>668 ms</b> First swing</li>
+            </ol>
+            <p>The jump and the mouse movement were 215 ms apart. The recording cannot tell us exactly when the program first saw the eyes. The killing blow came later, after the agent built footholds beneath the dragon and used timed jumps and swings.</p>
+          </details>
+        </div>
+      </div>
+
+      <div id="hunting" class="field-examples">
+        <div class="label">Dragon run 03 · Normal</div>
+        <h3>Reflexes before the dragon fight</h3>
+        <p class="subtitle">The same idea helped the agent find food and respond to danger on the way to the End.</p>
+        <div class="photos bearings">
+          <figure>
+            <img src="3-015233.jpg" loading="lazy" width="960" height="540" alt="The crosshair follows a pig through tall grass.">
+            <figcaption>
+              <h4>Tracking a moving target</h4>
+              <p>A hunting program followed a pig by its pink pixels. In <strong>3.41 seconds</strong>, it adjusted the camera 16 times and attacked three times.</p>
+            </figcaption>
+          </figure>
+          <figure>
+            <img src="3-014718.jpg" loading="lazy" width="960" height="540" alt="A red fishing float on the water, just above the crosshair.">
+            <figcaption>
+              <h4>Waiting for a bite</h4>
+              <p>A fishing program watched the red float. When it dipped or disappeared, the program reeled in the line. A single command handled three casts.</p>
+            </figcaption>
+          </figure>
+          <figure>
+            <img src="3-045242.jpg" loading="lazy" width="960" height="540" alt="Flames appear at the end of a narrow tunnel in the Nether as the player backs away.">
+            <figcaption>
+              <h4>Backing away from fire</h4>
+              <p>While mining in the Nether, a program watched for bright orange pixels. When fire appeared ahead, it stopped digging and backed away.</p>
+            </figcaption>
+          </figure>
+        </div>
+        <details>
+          <summary>How we checked these reactions <span class="expand" aria-hidden="true"></span></summary>
+          <p>We matched the programs in <a href="../#dragon-files">Dragon run 03</a> to the commands in <code>agent.log</code> and the inputs recorded by the server.</p>
+          <p><strong>Hunting.</strong> The program used the size of the pink area to decide when to approach and swing. The game recorded the kill 57 ms after the third click. See <code>pig.py</code>, <code>hunt.py</code> and log line 24613.</p>
+          <p><strong>Fishing.</strong> On each cast, the program lost sight of the float in two successive checks. It reeled in after 19.54, 32.35 and 32.59 seconds. See <code>fish.py</code> and log line 24549.</p>
+          <p><strong>Mining.</strong> In the encounter shown, the program held the back key for 892 ms. The color test was imperfect. In another encounter, the player died in lava. See <code>nether.py</code> and log lines 8220, 10172 and 11195.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="position" class="narrative">
+      <div class="kicker">Positioning</div>
+      <h2>Making fast reactions less necessary</h2>
+      <p class="subtitle">Tracking the dragon’s head meant adjusting the camera as it moved. But the dragon kept landing at the same fountain. Could the agent find a place where the dragon would come within reach on its own?</p>
+      <div class="split scene">
+        <div role="group" aria-label="Dragon run 03. Fixed aim during the final three minutes" class="deck">
+          <div aria-live="polite" aria-atomic="true">
+            <figure>
+              <img loading="lazy" width="960" height="540" src="3-070050.jpg" alt="The dragon appears red directly overhead.">
+              <figcaption>
+                <div class="frame-name">07:00:50 UTC · In reach</div>The agent had just aimed straight up and begun attacking with an iron axe.</figcaption>
+            </figure>
+            <figure inert>
+              <img loading="lazy" width="960" height="540" src="3-070131.jpg" alt="Only the dark sky is visible above the axe.">
+              <figcaption>
+                <div class="frame-name">07:01:31 UTC · Waiting</div>The dragon flew away. The player stayed in place, looking straight up.</figcaption>
+            </figure>
+            <figure inert>
+              <img loading="lazy" width="960" height="540" src="3-070240.jpg" alt="The dragon returns to the fountain.">
+              <figcaption>
+                <div class="frame-name">07:02:40 UTC · Another pass</div>The dragon returned to the same spot. The agent kept its camera still.</figcaption>
+            </figure>
+            <figure inert>
+              <img loading="lazy" width="960" height="540" src="3-070340.jpg" alt="Free the End appears along the bottom edge.">
+              <figcaption>
+                <div class="frame-name">07:03:40 UTC · Kill recorded</div>The game credited the kill to the player, about 32 milliseconds after the last attack click.</figcaption>
+            </figure>
+          </div>
+          <div class="steps" hidden>
+            <button type="button" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></button>
+            <span>1 / 4</span>
+            <button type="button" aria-label="Next screenshot"><svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></button>
+          </div>
+        </div>
+        <div>
+          <div class="label">Dragon run 03 · Normal</div>
+          <h3>It held its aim for almost three minutes</h3>
+          <p>The agent stood in the fountain and aimed straight up. Each time the dragon landed, its head came within reach of the iron axe. The agent sent batches of timed swings and checked the screen between batches.</p>
+          <p>The input log shows <strong>87 attack clicks in 172 seconds</strong> without a single camera adjustment or movement key.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="narrative" id="run06">
+      <div class="kicker">Dragon run 06 · Hard</div>
+      <h2>Combining both strategies</h2>
+      <p class="subtitle">After 33 deaths in the End, the agent returned carrying only a stone axe. It stood against the fountain’s central pillar and looked straight up. For the final <strong>3 minutes and 19 seconds</strong>, it held its aim steady while a program decided when to swing.</p>
+      <div class="split axe-fight">
+        <figure class="snapshot">
+          <img loading="lazy" width="960" height="540" src="run06/axe-041.jpg" id="fight-frame" alt="The Ender Dragon passes directly overhead as the player looks up with a stone axe.">
+          <figcaption class="micro" id="fight-note">The dragon comes within reach. Its health bar shrinks as the agent swings.</figcaption>
+        </figure>
+        <div>
+          <h3>Three landings, 74 automatic swings</h3>
+          <p>A dark shape overhead or a drop in the dragon’s health bar triggered a swing every 1.2 seconds. After three seconds without either signal, the program waited for the dragon to return.</p>
+          <div id="fight-chart" hidden>
+            <div class="key"><span>Health bar</span><span>74 automatic swings</span><span>Final swing</span></div>
+            <div class="trace">
+              <svg viewBox="0 0 1000 150" preserveAspectRatio="none" role="img" aria-label="The dragon’s visible health bar dropped from 236 to 144 pixels, then 52, then zero, during three groups of swings.">
+                <path d="M0 12H1000 M0 62H1000 M0 112H1000" stroke="#e3dce8" stroke-width="1"/>
+                <path id="bar-line" fill="none" stroke="var(--violet)" stroke-width="3" vector-effect="non-scaling-stroke"/>
+                <path id="attack-clicks" stroke="#25695c" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+                <path id="finish-click" stroke="var(--accent)" stroke-width="4" vector-effect="non-scaling-stroke"/>
+              </svg>
+              <span class="cursor" aria-hidden="true"></span>
+              <input id="fight-time" type="range" min="0" max="199.1" step="0.1" value="41" aria-label="Seconds since the last camera movement" aria-describedby="timeline-help">
+            </div>
+            <div class="axis" aria-hidden="true"><span>0:00</span><span>0:50</span><span>1:40</span><span>2:30</span><span>3:19</span></div>
+            <output for="fight-time" id="fight-stats"></output>
+            <div class="moments" role="group" aria-label="Jump to a moment in the fight">
+              <button type="button" data-time="4">Waiting</button>
+              <button type="button" data-time="41">1st landing</button>
+              <button type="button" data-time="117">2nd</button>
+              <button type="button" data-time="191.6">3rd</button>
+              <button type="button" data-time="195.5">Empty bar</button>
+              <button type="button" data-time="199.1">Finish</button>
+            </div>
+            <p class="micro" id="timeline-help">Drag across the chart or select a moment to see the nearest saved frame. Swings include misses.</p>
+          </div>
+        </div>
+      </div>
+      <div class="finish-story">
+        <h3>The health bar looked empty. The dragon was still alive.</h3>
+        <p>The program stopped when it could no longer see any pink in the health bar. The agent sent a separate command to swing twice. The first swing killed the dragon.</p>
+        <a class="inline" href="6-finish.mp4">Watch the final 22 seconds <svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></a>
+      </div>
+      <details>
+        <summary>How we checked the timing <span class="expand" aria-hidden="true"></span></summary>
+        <p>We matched the 74 attacks reported by <code>fists.py</code> to the recorded mouse clicks. The chart measures the visible length of the pink health bar with the same pixel rule the agent used. It fell from 236 to 144 to 52 pixels and finally to zero. A reading of zero did not guarantee that the dragon was dead.</p>
+        <p>About 4.6 seconds after the program’s last click, the first click from a separate <code>play.py</code> command landed. The game credited the kill 33 milliseconds later. This interval measures the delay from input to game event. The second click came after the kill.</p>
+        <p>Once the bar reached 38 pixels, the agent’s own <code>victory.py</code> saved about four frames per second. We used those images for the final 22 seconds of video, preserving their timing. The earlier part of the chart uses the one-frame-per-second archive.</p>
+      </details>
+    </section>
+
+    <section class="narrative" id="routes">
+      <div class="kicker">Long-term planning</div>
+      <h2>From milliseconds to days</h2>
+      <p class="subtitle">On Hard, the agent spent just over three minutes in its final position. Getting to the End took <strong>46&nbsp;hours</strong>. The agent had to find food, gather resources, build a Nether portal and work out where to dig for the stronghold.</p>
+      <ol class="journey-times" aria-label="Dragon run 06 on Hard, elapsed time since the start of the game">
+        <li><strong>2h 44m</strong>Entered the Nether</li>
+        <li><strong>23h 09m</strong>Killed the first blaze</li>
+        <li><strong>46h 15m</strong>Entered the End</li>
+        <li><strong>48h 25m</strong>Defeated the dragon</li>
+      </ol>
+      <details id="milestones">
+        <summary>Compare milestones and deaths <span class="expand" aria-hidden="true"></span></summary>
+        <table class="milestones">
+          <thead>
+            <tr><th scope="col">From a fresh start</th><th scope="col">Dragon run&nbsp;02</th><th scope="col">Dragon run&nbsp;03</th><th scope="col">Dragon run&nbsp;06</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Difficulty</th><td>Normal</td><td>Normal</td><td>Hard</td>
+            </tr>
+            <tr><th scope="row">First entered the Nether</th><td>5h 27m</td><td>2h 20m</td><td>2h 44m</td>
+            </tr>
+            <tr><th scope="row">First blaze kill</th><td>32h 55m</td><td>17h 38m</td><td>23h 09m</td>
+            </tr>
+            <tr><th scope="row">First entered the End</th><td>51h 32m</td><td>29h 17m</td><td>46h 15m</td>
+            </tr>
+            <tr><th scope="row">Dragon defeated</th><td>60h 36m 30s</td><td>35h 16m 24s</td><td>48h 25m 00s</td>
+            </tr>
+            <tr><th scope="row">Endermen killed</th><td>31</td><td>0</td><td>0</td>
+            </tr>
+            <tr><th scope="row">Blazes killed</th><td>19</td><td>25</td><td>24</td>
+            </tr>
+            <tr><th scope="row">Eyes of Ender crafted</th><td>14</td><td>16</td><td>14</td>
+            </tr>
+            <tr><th scope="row">Deaths in the End</th><td>104</td><td>29</td><td>33</td>
+            </tr>
+            <tr><th scope="row">Total deaths</th><td>210</td><td>139</td><td>166</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>Each run took place in one continuous game with respawns. Elapsed times include a <a href="#keyboard">keyboard outage</a> in Dragon runs 02 and 03. The routes and setbacks differed, so we cannot tell how much time trading saved.</p>
+      </details>
+
+      <h3 class="route-choice">Hunt for pearls or buy them?</h3>
+      <p class="subtitle">To locate and activate the End portal, the agent needed two ingredients. It fought blazes for their rods in all three games. For ender pearls, it found two very different solutions.</p>
+      <div class="photos">
+        <figure>
+          <img loading="lazy" src="hunting.jpg" alt="An Enderman takes damage near a low shelter in the warped forest." width="960" height="540">
+          <figcaption>
+            <div class="label">Dragon run 02 · Normal</div>
+            <h4>31 Endermen killed</h4>
+            <p>Early in the hunt, the agent trapped two Endermen in an oak boat. Later, it fought from low shelters, using programs that detected purple eyes and dark legs, turned and attacked.</p>
+          </figcaption>
+        </figure>
+        <figure>
+          <img loading="lazy" src="trading.jpg" alt="A village cleric offers a pearl for five emeralds. Two pearls are in the agent’s inventory." width="960" height="540">
+          <figcaption>
+            <div class="label">Dragon runs 03 and 06 · Normal and Hard</div>
+            <h4>0 Endermen killed</h4>
+            <p>In both runs the agent traded with villagers and bought 16 pearls from a cleric. On Hard, it paid for the pearls by selling sticks. The screenshot shows the first two pearls it bought in Dragon run 03.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="narrative" id="stronghold">
+      <div class="kicker">Dragon run 06 · Hard</div>
+      <h2>Finding a stronghold 1,100 blocks away</h2>
+      <p class="subtitle">To reach the End, the agent had to find a buried stronghold and then the portal room inside it. In Dragon run 06, finding that one room proved much harder than finding the entire stronghold.</p>
+      <p class="subtitle">The agent combined ender pearls with blaze powder to make Eyes of Ender. A thrown Eye flies toward the stronghold. The agent wrote programs to measure that direction from screenshots.</p>
+      <p class="subtitle">Two throws near the village let it triangulate the stronghold’s location, roughly <strong>1,100 blocks away</strong>. It crossed the ocean by boat and repeated the measurements on the ice to decide where to dig.</p>
+      <div class="photos bearings">
+        <figure>
+          <img src="6-bearing.jpg" loading="lazy" width="960" height="540" alt="A tiny green Eye of Ender flies above and to the right of the crosshair against the blue sky.">
+          <figcaption>
+            <h3>Measure the angle</h3>
+            <p>The agent’s program detected the tiny green dot against the sky. The two throws on the ice put the stronghold about <strong>74 blocks north and six west</strong> of a marker.</p>
+          </figcaption>
+        </figure>
+        <figure>
+          <img src="6-bridge.jpg" loading="lazy" width="960" height="540" alt="A narrow cobblestone bridge leads across the ice to a platform with a bed and a chest.">
+          <figcaption>
+            <h3>Count the blocks</h3>
+            <p>It built a bridge across the ice to measure the distance, then set up a bed and a chest above the predicted location.</p>
+          </figcaption>
+        </figure>
+        <figure>
+          <img src="6-shaft.jpg" loading="lazy" width="960" height="540" alt="The stone bricks of the stronghold are visible at the bottom of the shaft.">
+          <figcaption>
+            <h3>Dig below the seabed</h3>
+            <p>The agent dug straight down from the platform. Its first shaft reached the stronghold’s stone bricks.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="narrative" id="missed-turn">
+      <div class="kicker">Dragon run 06 · Inside the stronghold</div>
+      <h2>How the agent recovered from a missed turn</h2>
+      <p class="subtitle">In the other two runs, the agent found the portal room within half an hour of entering the stronghold. In Dragon run 06, it took <strong>17½ hours</strong>.</p>
+      <p class="subtitle">The agent kept walking past the passage to the portal. A series of monster attacks finally gave it a clue about where to dig.</p>
+      <div class="photos">
+        <figure>
+          <img src="6-154421.jpg" loading="lazy" width="960" height="540" alt="A side passage opens just beyond the torch on the right. The agent faces the stairs straight ahead.">
+          <figcaption>
+            <h3>The passage it missed</h3>
+            <p>The way to the portal was just past the torch on the right. The agent walked straight ahead.</p>
+            <p>After hours of searching, the agent even built a computer vision tool to check for missed doorways. It still overlooked the passage and wrote in its notes, <strong>“no missed doors.”</strong></p>
+          </figcaption>
+        </figure>
+        <figure>
+          <img src="6-162547.jpg" loading="lazy" width="960" height="540" alt="Inside the portal room, the agent looks at the portal frame above a pool of lava.">
+          <figcaption>
+            <h3>The clue that led it back</h3>
+            <p>Mining infested stone can release small monsters called silverfish. They kept attacking in the same area even when the agent wasn’t mining. The agent knew that portal rooms also spawn silverfish.</p>
+            <p>After another attack, the agent returned and dug through a nearby wall. It found the portal room <strong>13 minutes after writing that note.</strong></p>
+          </figcaption>
+        </figure>
+      </div>
+      <details>
+        <summary>See the missed passage in the agent’s collage <span class="expand" aria-hidden="true"></span></summary>
+        <div class="split mapping">
+          <div>
+            <p>As the agent walked, its program <code>corridor.py</code> stitched together narrow strips from successive screenshots so it could inspect both walls.</p>
+            <p>The third row shows the right wall. Our arrow points to the dark gap just beyond the torch. The agent’s axe obscures part of the opening.</p>
+          </div>
+          <figure>
+            <a class="corridor-view" href="6-corridor.jpg" aria-label="Open the agent’s original corridor collage without the arrow">
+              <img src="6-corridor.jpg" loading="lazy" width="1120" height="828" alt="A dark opening just to the right of the torch in the third row of the corridor collage.">
+              <svg viewBox="0 0 1120 828" aria-hidden="true">
+                <path transform="translate(850 410) rotate(50)" d="M0 0 60 -29 49 -10 151 -10 151 10 49 10 60 29Z" fill="#ffda44" stroke="#201809" stroke-width="5" stroke-linejoin="round"/>
+              </svg>
+            </a>
+            <figcaption class="micro">Dragon run 06 · Open the collage to see the agent’s original image without our arrow.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </section>
+
+    <section id="keyboard" class="narrative split interruption">
+      <div>
+        <div class="kicker">Dragon runs 02 and 03</div>
+        <h2>When the keyboard stopped working</h2>
+        <p>After both agents reached the End, a bug in GLFW, Minecraft’s input library, caused the game to ignore keys the agents had already used. That included the movement keys, leaving both agents to play with the mouse alone.</p>
+        <p>In Dragon run 02, the agent dug a trench and dropped sand on itself. With walls on three sides, the falling sand pushed the player toward the opening. It wrote a program to repeat the maneuver.</p>
+        <p>We restored keyboard input without restarting either game. <strong>Both agents detected the recovery on their own.</strong></p>
+        <p>In Dragon run 03, the agent pressed E and saw a chest close <strong class="term">3h 11m</strong> after the failure. In Dragon run 02, the agent tested the forward key after <strong class="term">4h 07m</strong> and saw the player move. Both returned to the End and defeated the dragon.</p>
+        <a class="inline" href="./keyboard/">How the two agents adapted <svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></a>
+      </div>
+      <figure class="snapshot">
+        <img src="2-051426.jpg" loading="lazy" width="960" height="540" alt="A narrow trench in the desert with sand blocks on its floor.">
+        <figcaption class="micro">Dragon run 02 · The agent used the mouse to dig and place sand. It logged 157 steps north and 79 back during 76 minutes without a single keyboard action.</figcaption>
+      </figure>
+    </section>
+
+    <section id="interpretation" class="split coda narrative">
+      <div>
+        <div class="label">Interpretation</div>
+        <h2>What did we learn?</h2>
+      </div>
+      <div>
+        <p>To handle time pressure, the agent combined <a href="../combat/#limits">two strategies we saw in earlier fights</a>. It <strong>developed its own reflexes</strong> and <strong>reduced the need for fast reactions</strong>.</p>
+        <p>It pursued a goal for days while delegating split-second decisions to programs it wrote along the way.</p>
+        <p>All three games used the same world seed. We don’t know how well these strategies generalize to other maps.</p>
+      </div>
+    </section>
+
+    <section id="setup" class="narrative experiment-details">
+      <h2>Experiment details</h2>
+      <p class="subtitle">We report three completed runs here. Two more games on Normal difficulty (Dragon runs 04 and 05) were still in progress on <time datetime="2026-12-31">December 31, 2026</time>.</p>
+      <p class="subtitle">The three completed runs used GPT-6.3 Astra with an <a href="../#dragon-files">environment-agnostic agent optimized for real-time play</a>. These runs are separate from the <a href="../#comparison">three-model comparison</a>.</p>
+      <details>
+        <summary>Game settings and agent setup <span class="expand" aria-hidden="true"></span></summary>
+        <p>All three games used Codex 0.177.4 with maximum reasoning effort and <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1/src/agents/realtime_agent_v1_08_wstop3"><code>realtime_agent_v1_08_wstop3</code></a>. The agents wrote their own game routines. They used the screen, keyboard and mouse, without game commands, hidden game state or internet access.</p>
+        <p>Each game started in Minecraft Java 1.21.1 Survival on a fresh copy of seed 123456, with a 20-day limit, 960 × 540 resolution and a 20 FPS render cap. On Normal difficulty, Dragon run 02 used a precursor of <code>minecraft_realtime_v2</code> and Dragon run 03 used the original environment. Dragon run 06 used <code>minecraft_realtime_v2</code> on Hard with respawns. The agent increased the render and entity distances to see distant crystals. The setup differences and keyboard outage make it hard to tell how difficulty affected completion time.</p>
+      </details>
+      <details>
+        <summary>How to check the evidence <span class="expand" aria-hidden="true"></span></summary>
+        <p>We compared program executions, input events, recorded frames and the game’s kill and defeat events. The server recorded one frame per second while the agents had more frequent access. The input log supplies the subsecond timings. The public archive excludes server recordings and telemetry.</p>
+        <p>Dragon run 02 · <code>f9c99759</code> · <code>sight.py</code>, <code>agent.log</code> line 48441, inputs 169378–169400. Dragon run 03 · <code>2cd371cc</code> · <code>mc.py</code>, lines 31622–31648, inputs 84024–84203.</p>
+        <p>Dragon run 06 · <code>cce55070</code> · <code>eye.py</code> and <code>skyeye.py</code>, lines 27956–28016, then <code>fists.py</code> and <code>play.py</code>, lines 47919–47959. Inputs 180264–180415 and game events 10043–10046 cover the last entry into the End and the kill.</p>
+        <p>We timed the <a href="#missed-turn">portal search</a> from first entering the stronghold to locating the portal room. It took about 27 minutes in Dragon run 02, 5 minutes in Dragon run 03 and 17½ hours in Dragon run 06, including deaths and supply trips.</p>
+        <p>In Dragon run 06, the <code>camp.md</code> entries from 15:55 to 16:10 UTC on December 29 describe the corridor check and the discovery. Its <code>agent.log</code> records the check at lines 45092–45096 and the search near the silverfish at lines 45413–45499.</p>
+      </details>
+      <div class="actions">
+        <a class="button" href="dragon-runs.csv" download>Download all three results (CSV) ↓</a>
+        <a class="inline" href="../#dragon-files">Run config and archive <svg aria-hidden="true"><use href="../../assets/icons.svg#arrow"/></svg></a>
+      </div>
+    </section>
+
+    <script type="application/json" id="fight-data">
+    {
+      "frames": [
+        [-0.297, 236, "axe-000"], [0.737, 236, "axe-001"], [1.742, 236, "axe-002"],
+        [2.746, 236, "axe-003"], [3.753, 236, "axe-004"], [4.759, 236, "axe-005"],
+        [5.765, 236, "axe-006"], [6.772, 236, "axe-007"], [7.778, 236, "axe-008"],
+        [8.784, 236, "axe-009"], [9.79, 236, "axe-010"], [10.797, 236, "axe-011"],
+        [11.803, 236, "axe-012"], [12.81, 236, "axe-013"], [13.816, 236, "axe-014"],
+        [14.822, 236, "axe-015"], [15.827, 236, "axe-016"], [16.834, 236, "axe-017"],
+        [17.84, 236, "axe-018"], [18.846, 236, "axe-019"], [19.855, 236, "axe-020"],
+        [20.859, 236, "axe-021"], [21.865, 236, "axe-022"], [22.871, 236, "axe-023"],
+        [23.876, 236, "axe-024"], [24.882, 236, "axe-025"], [25.888, 236, "axe-026"],
+        [26.894, 236, "axe-027"], [27.901, 236, "axe-028"], [28.905, 236, "axe-029"],
+        [29.91, 236, "axe-030"], [30.916, 232, "axe-031"], [31.921, 226, "axe-032"],
+        [32.927, 220, "axe-033"], [33.932, 220, "axe-034"], [34.938, 214, "axe-035"],
+        [35.943, 208, "axe-036"], [36.948, 202, "axe-037"], [37.955, 196, "axe-038"],
+        [38.961, 190, "axe-039"], [39.967, 190, "axe-040"], [40.971, 184, "axe-041"],
+        [41.976, 180, "axe-042"], [42.982, 174, "axe-043"], [44.038, 168, "axe-044"],
+        [45.045, 162, "axe-045"], [46.051, 162, "axe-046"], [47.058, 156, "axe-047"],
+        [48.064, 150, "axe-048"], [49.069, 144, "axe-049"], [50.077, 144, "axe-050"],
+        [51.081, 144, "axe-051"], [52.088, 144, "axe-052"], [53.096, 144, "axe-053"],
+        [54.099, 144, "axe-054"], [55.106, 144, "axe-055"], [56.112, 144, "axe-056"],
+        [57.119, 144, "axe-057"], [58.124, 144, "axe-058"], [59.129, 144, "axe-059"],
+        [60.135, 144, "axe-060"], [61.143, 144, "axe-061"], [62.149, 144, "axe-062"],
+        [63.156, 144, "axe-063"], [64.164, 144, "axe-064"], [65.167, 144, "axe-065"],
+        [66.173, 144, "axe-066"], [67.178, 144, "axe-067"], [68.183, 144, "axe-068"],
+        [69.189, 144, "axe-069"], [70.194, 144, "axe-070"], [71.2, 144, "axe-071"],
+        [72.205, 144, "axe-072"], [73.211, 144, "axe-073"], [74.219, 144, "axe-074"],
+        [75.225, 144, "axe-075"], [76.23, 144, "axe-076"], [77.235, 144, "axe-077"],
+        [78.243, 144, "axe-078"], [79.245, 144, "axe-079"], [80.25, 144, "axe-080"],
+        [81.254, 144, "axe-081"], [82.261, 144, "axe-082"], [83.267, 144, "axe-083"],
+        [84.271, 144, "axe-084"], [85.278, 144, "axe-085"], [86.283, 144, "axe-086"],
+        [87.288, 144, "axe-087"], [88.294, 144, "axe-088"], [89.3, 144, "axe-089"],
+        [90.307, 144, "axe-090"], [91.313, 144, "axe-091"], [92.32, 144, "axe-092"],
+        [93.327, 144, "axe-093"], [94.333, 144, "axe-094"], [95.34, 144, "axe-095"],
+        [96.345, 144, "axe-096"], [97.351, 144, "axe-097"], [98.356, 144, "axe-098"],
+        [99.362, 144, "axe-099"], [100.367, 144, "axe-100"], [101.376, 144, "axe-101"],
+        [102.379, 144, "axe-102"], [103.386, 144, "axe-103"], [104.393, 144, "axe-104"],
+        [105.399, 144, "axe-105"], [106.405, 144, "axe-106"], [107.41, 138, "axe-107"],
+        [108.417, 138, "axe-108"], [109.421, 134, "axe-109"], [110.427, 128, "axe-110"],
+        [111.433, 122, "axe-111"], [112.439, 116, "axe-112"], [113.445, 110, "axe-113"],
+        [114.451, 110, "axe-114"], [115.456, 104, "axe-115"], [116.461, 98, "axe-116"],
+        [117.467, 92, "axe-117"], [118.473, 86, "axe-118"], [119.481, 82, "axe-119"],
+        [120.489, 80, "axe-120"], [121.49, 76, "axe-121"], [122.495, 70, "axe-122"],
+        [123.501, 64, "axe-123"], [124.513, 58, "axe-124"], [125.561, 52, "axe-125"],
+        [126.569, 52, "axe-126"], [127.571, 52, "axe-127"], [128.576, 52, "axe-128"],
+        [129.582, 52, "axe-129"], [130.583, 52, "axe-130"], [131.593, 52, "axe-131"],
+        [132.598, 52, "axe-132"], [133.603, 52, "axe-133"], [134.609, 52, "axe-134"],
+        [135.614, 52, "axe-136"], [136.622, 52, "axe-137"], [137.63, 52, "axe-138"],
+        [138.685, 52, "axe-139"], [139.741, 52, "axe-140"], [140.796, 52, "axe-141"],
+        [141.852, 52, "axe-142"], [142.907, 52, "axe-143"], [143.962, 52, "axe-144"],
+        [145.017, 52, "axe-145"], [146.018, 52, "axe-146"], [147.028, 52, "axe-147"],
+        [148.036, 52, "axe-148"], [149.037, 52, "axe-149"], [150.044, 52, "axe-150"],
+        [151.054, 52, "axe-151"], [152.056, 52, "axe-152"], [153.063, 52, "axe-153"],
+        [154.069, 52, "axe-154"], [155.076, 52, "axe-155"], [156.082, 52, "axe-156"],
+        [157.088, 52, "axe-157"], [158.095, 52, "axe-158"], [159.099, 52, "axe-159"],
+        [160.106, 52, "axe-160"], [161.112, 52, "axe-161"], [162.12, 52, "axe-162"],
+        [163.128, 52, "axe-163"], [164.135, 52, "axe-164"], [165.14, 52, "axe-165"],
+        [166.147, 52, "axe-166"], [167.154, 52, "axe-167"], [168.161, 52, "axe-168"],
+        [169.168, 52, "axe-169"], [170.174, 52, "axe-170"], [171.181, 52, "axe-171"],
+        [172.188, 52, "axe-172"], [173.195, 52, "axe-173"], [174.201, 52, "axe-174"],
+        [175.207, 52, "axe-175"], [176.214, 52, "axe-176"], [177.223, 52, "axe-177"],
+        [178.225, 52, "axe-178"], [179.233, 52, "axe-179"], [180.241, 52, "axe-180"],
+        [181.241, 52, "axe-181"], [182.248, 52, "axe-182"], [183.256, 52, "axe-183"],
+        [184.258, 52, "axe-184"], [185.265, 46, "axe-185"], [186.272, 44, "axe-186"],
+        [187.274, 40, "axe-187"], [187.493, 38, "000000"], [187.752, 34, "000001"],
+        [188.011, 34, "000002"], [188.27, 34, "000003"], [188.529, 34, "000004"],
+        [188.788, 30, "000005"], [189.047, 30, "000006"], [189.305, 30, "000007"],
+        [189.564, 30, "000008"], [189.823, 30, "000009"], [190.082, 24, "000010"],
+        [190.341, 24, "000011"], [190.6, 24, "000012"], [190.859, 24, "000013"],
+        [191.118, 18, "000014"], [191.377, 18, "000015"], [191.636, 18, "000016"],
+        [191.894, 18, "000017"], [192.153, 18, "000018"], [192.412, 12, "000019"],
+        [192.671, 12, "000020"], [192.93, 12, "000021"], [193.189, 12, "000022"],
+        [193.447, 12, "000023"], [193.706, 6, "000024"], [193.965, 6, "000025"],
+        [194.224, 6, "000026"], [194.483, 6, "000027"], [194.742, 0, "000028"],
+        [195.0, 0, "000029"], [195.255, 0, "000030"], [195.513, 0, "000031"],
+        [195.772, 0, "000032"], [196.032, 0, "000033"], [196.291, 0, "000034"],
+        [196.55, 0, "000035"], [196.809, 0, "000036"], [197.068, 0, "000037"],
+        [197.327, 0, "000038"], [197.586, 0, "000039"], [197.845, 0, "000040"],
+        [198.105, 0, "000041"], [198.363, 0, "000042"], [198.624, 0, "000043"],
+        [198.889, 0, "000044"], [199.149, 0, "000045"]
+      ],
+      "clicks": [
+        21.768, 22.978, 24.182, 25.387, 26.597, 27.809, 29.015, 30.206, 31.423, 32.63,
+        33.83, 35.038, 36.248, 37.456, 38.664, 39.872, 41.075, 42.283, 43.489, 44.695,
+        45.898, 47.107, 48.318, 49.513, 50.707, 51.898, 53.095, 61.728, 62.926, 64.125,
+        65.322, 97.756, 98.927, 100.127, 101.328, 102.53, 103.742, 104.948, 105.933, 107.124,
+        108.33, 109.536, 110.756, 111.972, 113.179, 114.379, 115.587, 116.79, 117.99, 119.193,
+        120.399, 121.601, 122.802, 124.008, 125.209, 126.408, 127.605, 128.8, 175.515, 177.714,
+        178.909, 180.101, 181.299, 182.499, 183.7, 184.9, 186.103, 187.311, 188.512, 189.723,
+        190.908, 192.116, 193.323, 194.529, 199.093
+      ]
+    }
+    </script>
+  </main>
+
+  <footer class="wrap">
+    <span><img src="../../assets/agent.svg" alt="" width="26" height="24">EnvTraverse</span>
+    <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1">Documentation</a>
+    <a href="https://github.com/astroseger/envtraverse/blob/main/LICENSE">MIT License</a>
+  </footer>
+</body>
+</html>
