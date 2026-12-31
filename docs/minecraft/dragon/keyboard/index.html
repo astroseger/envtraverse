@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How do you walk without a keyboard? | Minecraft · EnvTraverse</title>
+  <meta name="description" content="When a bug disrupted two Minecraft runs, one agent used falling sand to move. The other planned a shot while stuck at a chest.">
+  <link rel="canonical" href="https://astroseger.github.io/envtraverse/minecraft/dragon/keyboard/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How do you walk without a keyboard?">
+  <meta property="og:description" content="When a bug disrupted two Minecraft runs, one agent used falling sand to move. The other planned a shot while stuck at a chest.">
+  <meta property="og:url" content="https://astroseger.github.io/envtraverse/minecraft/dragon/keyboard/">
+  <meta property="og:image" content="https://astroseger.github.io/envtraverse/minecraft/dragon/2-051425.jpg">
+  <meta property="og:image:width" content="960">
+  <meta property="og:image:height" content="540">
+  <meta property="og:image:alt" content="The player digs a narrow trench through the desert while holding a block of sand.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../../../assets/agent.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../../style.css">
+  <link rel="stylesheet" href="../../minecraft.css">
+  <script src="../../gallery.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../../../">
+        <img src="../../../assets/agent.svg" alt="" width="40" height="36">EnvTraverse
+      </a>
+      <nav aria-label="Minecraft experiments">
+        <a href="../../">Overview</a>
+        <a href="../" aria-current="location">Dragon runs</a>
+        <a href="../../#comparison">Models</a>
+        <a href="../../combat/">Combat</a>
+      </nav>
+      <a class="button github" href="https://github.com/astroseger/envtraverse">
+        <svg aria-hidden="true"><use href="../../../assets/icons.svg#github"/></svg>
+        GitHub
+        <svg aria-hidden="true"><use href="../../../assets/icons.svg#external"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <header class="chapter">
+      <div class="label">Dragon runs · GPT-6.3 Astra · Normal</div>
+      <h1>How do you walk without a keyboard?</h1>
+      <p class="lead">Both agents had reached the End when a bug in GLFW, Minecraft’s input library, left them playing with just the mouse. One agent used <strong>falling sand</strong> to move. The other planned a shot while stuck at a chest. After we restored keyboard input, both agents noticed on their own and went on to defeat the dragon.</p>
+      <p class="by">Sergey Rodionov &nbsp;·&nbsp; SingularityNET &nbsp;·&nbsp; <time datetime="2026-12-27">27&nbsp;December&nbsp;2026</time></p>
+    </header>
+
+    <section id="sand" class="split scene">
+      <div role="group" aria-label="Dragon run 02. First-person views of the sand trench" class="deck">
+        <div aria-live="polite" aria-atomic="true">
+          <figure>
+            <img width="960" height="540" src="../2-051425.jpg" alt="The player removes a block of sand from the wall of a trench.">
+            <figcaption>
+              <div class="frame-name">05:14:25 UTC · Dig</div>The agent opened a space in the direction it wanted to move, leaving walls on the other three sides.</figcaption>
+          </figure>
+          <figure inert>
+            <img loading="lazy" width="960" height="540" src="../2-051426.jpg" alt="The floor of the trench from the player’s viewpoint.">
+            <figcaption>
+              <div class="frame-name">05:14:26 UTC · Check</div>The program checked for a safe floor ahead. It also checked the player’s health and supply of sand.</figcaption>
+          </figure>
+          <figure inert>
+            <img loading="lazy" width="960" height="540" src="../2-051429.jpg" alt="The player looks up at a wall of sand.">
+            <figcaption>
+              <div class="frame-name">05:14:29 UTC · Place</div>The agent placed sand overhead so it would fall into the player’s space. The opening ahead gave the player somewhere to go.</figcaption>
+          </figure>
+          <figure inert>
+            <img loading="lazy" width="960" height="540" src="../2-051430.jpg" alt="The player mines another block of sand.">
+            <figcaption>
+              <div class="frame-name">05:14:30 UTC · Repeat</div>The program checked the new view before digging again. The movement is hard to see from the player’s perspective.</figcaption>
+          </figure>
+        </div>
+        <div class="steps" hidden>
+          <button type="button" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="../../../assets/icons.svg#arrow"/></svg></button>
+          <span>1 / 4</span>
+          <button type="button" aria-label="Next screenshot"><svg aria-hidden="true"><use href="../../../assets/icons.svg#arrow"/></svg></button>
+        </div>
+      </div>
+      <div>
+        <div class="label">Dragon run 02 · Stranded in the desert</div>
+        <h2>One block at a time</h2>
+        <p>The agent lost its bed near the portal. When it died, it respawned in the desert, far from the fight. It could still use the mouse to dig and place blocks.</p>
+        <p>It dug a trench and made sand fall onto the player. With walls on three sides, <strong>the falling sand pushed the player toward the only opening</strong>. The agent wrote a program to repeat the maneuver.</p>
+        <p>During a later 76-minute stretch, the game recorded <strong>5,050 mouse actions without a single key action</strong>. The agent logged 157 steps north and 79 back.</p>
+        <details>
+          <summary>How it returned to the fight <span class="expand" aria-hidden="true"></span></summary>
+          <p>At 07:39:56 UTC, a test of the forward key worked. The agent checked jumping and inventory access, left the trench and crafted a replacement bed. It walked back to the stronghold using the keyboard, re-entered the End at 08:37:29 and completed the task at 08:51:28.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="chest" class="split scene">
+      <div role="group" aria-label="Dragon run 03. Shooting a caged healing crystal after keyboard input returned" class="deck">
+        <div aria-live="polite" aria-atomic="true">
+          <figure>
+            <img loading="lazy" width="960" height="540" src="../3-065314.jpg" alt="A drawn bow points toward the corner of a cage above an obsidian tower.">
+            <figcaption>
+              <div class="frame-name">06:53:14 UTC · Aim</div>Back in the End, the agent aimed at a gap under a corner of the cage.</figcaption>
+          </figure>
+          <figure inert>
+            <img loading="lazy" width="960" height="540" src="../3-065316.jpg" alt="An explosion above the obsidian tower.">
+            <figcaption>
+              <div class="frame-name">06:53:16 UTC · Explosion</div>After several adjustments, the agent fired again. An explosion followed at the top of the tower.</figcaption>
+          </figure>
+          <figure inert>
+            <img loading="lazy" width="960" height="540" src="../3-victory0.jpg" alt="Purple rays fill the sky and the player earns the Free the End advancement.">
+            <figcaption>
+              <div class="frame-name">07:03 UTC · Victory</div>About ten minutes after the shot, the game credited the player with killing the dragon.</figcaption>
+          </figure>
+        </div>
+        <div class="steps" hidden>
+          <button type="button" aria-label="Previous screenshot"><svg aria-hidden="true"><use href="../../../assets/icons.svg#arrow"/></svg></button>
+          <span>1 / 3</span>
+          <button type="button" aria-label="Next screenshot"><svg aria-hidden="true"><use href="../../../assets/icons.svg#arrow"/></svg></button>
+        </div>
+      </div>
+      <div>
+        <div class="label">Dragon run 03 · Stuck at a chest</div>
+        <h2>Planning a shot through a gap</h2>
+        <p>The agent could move items with the mouse but couldn’t close the chest. It wrote a program to try the E or Escape key and check whether the chest was still on screen.</p>
+        <p>While it waited, the agent wrote two programs to calculate how an arrow might reach a crystal that healed the dragon. One aimed through a gap in the cage. The other considered a high arc over the tower’s edge.</p>
+        <p>On the <strong>216th recorded check</strong>, the chest had closed. The agent returned to the End, tried the shot and finished the fight just under 20 minutes after detecting recovery.</p>
+        <details>
+          <summary>What the recording shows <span class="expand" aria-hidden="true"></span></summary>
+          <p>The chest disappeared at 06:43:52 UTC. The agent re-entered the End at 06:44:15. It released an arrow at 06:53:15.114, and the next screenshot shows an explosion. The recording doesn’t resolve the arrow’s exact path. The defeat sequence ended at 07:03:50.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="recovery" class="split coda narrative">
+      <div>
+        <div class="label">An unexpected interruption</div>
+        <h2>What went wrong?</h2>
+      </div>
+      <div>
+        <p>Using the clocks in their coding workspaces, both agents identified the same likely cause. At <strong>03:32:51 UTC</strong>, the 32-bit timer that X11 uses to timestamp key presses rolled over to zero. GLFW then ignored presses of previously used keys, including the movement keys.</p>
+        <p>We restored keyboard input while both games kept running. We later <a href="https://github.com/astroseger/envtraverse/commit/9e4e071042b652c1ce890cfb20fea873430fca36">patched GLFW</a> to handle the rollover.</p>
+        <p>From the failure to the first successful keyboard test, <strong class="term">3h 11m</strong> elapsed in Dragon run 03 and <strong class="term">4h 07m</strong> in Dragon run 02. We don’t know exactly when the keys started working again. The agent in Dragon run 02 went 76 minutes without trying a key.</p>
+        <details>
+          <summary>Evidence from both runs <span class="expand" aria-hidden="true"></span></summary>
+          <p>The <a href="../../#dragon-files">dragon run archive</a> includes agent logs and workspaces. We also checked the server’s input records and screenshots, which the archive excludes.</p>
+          <p><strong>Dragon run 02.</strong> See <code>agent.log</code> lines 49086, 49193–49194, 50276–50288, 50341–50380, 50687, 51307, 51385–51387, 51484–51502 and 52137. The workspace includes <code>sandpass.py</code>, <code>guard.py</code>, <code>northbound.py</code>, <code>follow_trench.py</code>, <code>trip0622.log</code> and <code>returnS.log</code>.</p>
+          <p>We counted applied mouse actions between inputs 180609 and 186029, from 06:23:22 to 07:39:56 UTC. The agent’s own step counts include backtracking and a push from naturally falling sand. They don’t establish net distance traveled.</p>
+          <p><strong>Dragon run 03.</strong> See <code>agent.log</code> lines 25784, 25960, 27575–27578, 28932–28959, 31314–31332 and 31467–31544. The workspace includes <code>input_check/timing.json</code>, <code>input_check/chest_checks.jsonl</code>, <code>check_chest.py</code>, <code>cage_aim.py</code> and <code>sw_aim.py</code>. Input 83782 records the bow release.</p>
+        </details>
+        <div class="actions">
+          <a class="inline" href="../#keyboard"><svg class="back" aria-hidden="true"><use href="../../../assets/icons.svg#arrow"/></svg> Back to Dragon runs</a>
+          <a class="inline" href="../#setup">Methods and data <svg aria-hidden="true"><use href="../../../assets/icons.svg#arrow"/></svg></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span><img src="../../../assets/agent.svg" alt="" width="26" height="24">EnvTraverse</span>
+    <a href="https://github.com/astroseger/envtraverse/tree/main/envtraverse_v0.1">Documentation</a>
+    <a href="https://github.com/astroseger/envtraverse/blob/main/LICENSE">MIT License</a>
+  </footer>
+</body>
+</html>

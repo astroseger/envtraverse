@@ -1,0 +1,107 @@
+.dragon-intro { padding-block: clamp(1.8rem, 3.4vw, 3rem) 2rem; }
+.dragon-intro h1 { font-size: clamp(2.4rem, 4.25vw, 3.85rem); }
+.dragon-intro > p { max-width: 88ch; }
+.dragon-intro .lead { max-width: 80ch; line-height: 1.4; }
+.dragon-intro .lead strong { display: block; }
+.dragon-intro .by { margin-top: 1rem; }
+
+/* Each still links to the part of the fight it illustrates. */
+.run-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 2vw, 1.6rem);
+  margin-block: 1.8rem;
+}
+.run-summary img { border-radius: .65rem; }
+.run-summary a > div { container-type: inline-size; }
+.run-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: .35rem;
+  flex-wrap: wrap;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--tone);
+  margin: .85rem 0 .35rem;
+}
+.run-meta time { font-variant-numeric: tabular-nums; color: #635e69; }
+@container (max-width: 13.25rem) {
+  .run-meta { flex-direction: column; gap: 0; }
+}
+.run-summary strong {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  font-size: clamp(1.13rem, 1.6vw, 1.36rem);
+  line-height: 1.2;
+  letter-spacing: -.03em;
+}
+.run-summary svg { width: .9em; color: var(--tone); transform: rotate(90deg); }
+.run-summary p { margin-top: .4rem; font-size: .975rem; color: var(--body); }
+.run-summary a:hover strong, .run-summary a:focus-visible strong { color: var(--tone); }
+
+.field-examples { padding-top: .9rem; }
+.field-examples .label { margin-bottom: .65rem; }
+.field-examples > h3, .route-choice {
+  font-size: clamp(1.5rem, 2.3vw, 1.95rem);
+  line-height: 1.15;
+}
+.photos h4 {
+  font-size: clamp(1.25rem, 1.8vw, 1.65rem);
+  letter-spacing: -.035em;
+  color: var(--ink);
+  font-weight: 640;
+  line-height: 1.15;
+  margin: 0;
+}
+.field-examples details, .experiment-details details { max-width: 80ch; }
+#position .scene { margin-bottom: 0; }
+#routes .photos, #stronghold .photos { margin-bottom: 0; }
+.corridor-view { display: block; position: relative; }
+.corridor-view svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.route-choice { margin-top: 2.3rem; }
+.journey-times {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0;
+  list-style: none;
+  margin-block: 1.8rem 1rem;
+  font-size: .98rem;
+}
+.journey-times li { border-left: 2px solid #cdbadf; padding-inline: .95rem .55rem; }
+.journey-times strong {
+  display: block;
+  color: var(--tone);
+  font-size: clamp(1.4rem, 2vw, 1.85rem);
+  line-height: 1.2;
+  margin-bottom: .2rem;
+  letter-spacing: -.04em;
+}
+.interruption { grid-template-columns: 49fr 46fr; }
+.experiment-details .actions { margin-top: 1.6rem; }
+
+@media (max-width: 56rem) {
+  .interruption { grid-template-columns: 1fr; }
+  .run-meta { font-size: .84rem; }
+  .run-summary p { font-size: .92rem; }
+  .journey-times { font-size: .9rem; }
+}
+@media (max-width: 43rem) {
+  .dragon-intro h1 { font-size: clamp(2.1rem, 8.5vw, 2.85rem); }
+  .dragon-intro .lead { font-size: 1.08rem; }
+  .run-summary { grid-template-columns: 1fr; margin-block: 1.4rem; }
+  .run-summary a {
+    display: grid;
+    grid-template-columns: 31% 1fr;
+    align-items: start;
+    gap: .8rem;
+  }
+  .run-meta { font-size: .78rem; margin: 0 0 .2rem; }
+  .run-summary strong { font-size: 1.07rem; }
+  .run-summary img { margin-top: .18rem; border-radius: .4rem; }
+  .run-summary p { margin-top: .25rem; line-height: 1.4; }
+  .journey-times { grid-template-columns: 1fr 1fr; row-gap: 1.2rem; }
+  .journey-times li { padding-inline: .6rem .1rem; }
+  .field-examples { padding-top: .1rem; }
+  .field-examples .photos figcaption { margin-top: .85rem; }
+}

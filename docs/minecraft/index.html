@@ -4,22 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Can a slow language model develop its own reflexes? | Minecraft · EnvTraverse</title>
-  <meta name="description" content="Starting empty-handed in real-time Minecraft, our GPT-6.3 Astra agent defeated the Ender Dragon on Normal and Hard difficulty. Watch the final 22 seconds on Hard.">
+  <meta name="description" content="Our GPT-6.3 Astra agent defeated the Ender Dragon on Normal and Hard in real-time Minecraft. See how a program it wrote corrected its aim in midair.">
   <link rel="canonical" href="https://astroseger.github.io/envtraverse/minecraft/">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Can a slow language model develop its own reflexes?">
-  <meta property="og:description" content="Starting empty-handed in real-time Minecraft, our GPT-6.3 Astra agent defeated the Ender Dragon on Normal and Hard difficulty. Watch the final 22 seconds on Hard.">
+  <meta property="og:description" content="Our GPT-6.3 Astra agent defeated the Ender Dragon on Normal and Hard in real-time Minecraft. See how a program it wrote corrected its aim in midair.">
   <meta property="og:url" content="https://astroseger.github.io/envtraverse/minecraft/">
-  <meta property="og:image" content="https://astroseger.github.io/envtraverse/minecraft/dragon/6-victory.jpg">
+  <meta property="og:image" content="https://astroseger.github.io/envtraverse/minecraft/dragon/2-021443.jpg">
   <meta property="og:image:width" content="960">
   <meta property="og:image:height" content="540">
-  <meta property="og:image:alt" content="The Ender Dragon bursts into purple light as the player earns Free the End with a stone axe.">
+  <meta property="og:image:alt" content="The Ender Dragon’s purple eyes are just above the crosshair as the player aims an axe.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="../assets/agent.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="minecraft.css">
   <link rel="stylesheet" href="replay.css">
   <script src="replay.js" defer></script>
+  <script src="gallery.js" defer></script>
   <script src="results.js" defer></script>
 </head>
 <body>
@@ -49,7 +50,7 @@
         <div class="label">Real-time Minecraft · Preliminary results</div>
         <h1>Can a slow language model develop its own <em>reflexes?</em></h1>
         <p class="lead"><strong>An agent may not need to think as fast as it needs to act.</strong> A relatively slow but capable agent could develop and coordinate faster subagents that perceive and react on its behalf. This idea is particularly relevant to robotics, where the world keeps moving while a language model thinks.</p>
-        <p>We explored this idea in real-time Minecraft. Our <a href="../#protocol">environment-agnostic agent</a> played using only the screen, keyboard and mouse, with no Minecraft-specific code or internet access.</p>
+        <p>We explored this idea in real-time Minecraft. Our <a href="../#protocol">environment-agnostic agent</a> can run unchanged across different environments. It played Minecraft using only the screen, keyboard and mouse, with no Minecraft-specific code or internet access.</p>
         <p>With GPT-6.3 Astra, the agent <strong>defeated the Ender Dragon on both Normal and Hard difficulty</strong>, starting from scratch in Survival mode.</p>
         <p>On Hard, it took <strong>46 hours</strong> just to reach the End. Two hours later, it won the fight with only a stone axe in its inventory.</p>
         <div class="calls">
@@ -59,23 +60,65 @@
         <div class="by">Sergey Rodionov &nbsp;·&nbsp; SingularityNET</div>
       </div>
       <div class="dragon-feature">
-        <figure class="finish" id="finish">
-          <div class="movie">
-            <video width="960" height="540" controls playsinline preload="metadata"
-                poster="dragon/6-victory.jpg" src="dragon/6-finish.mp4"
-                aria-label="The final axe swings and the Free the End advancement on Hard difficulty" aria-describedby="dragon-caption">
-              <a href="dragon/6-finish.mp4">Watch the final 22 seconds</a>
-            </video>
-            <button class="play" type="button" hidden>
-              <span><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1L15 8 3 15Z"/></svg> Watch the finish · 22s</span>
-            </button>
+        <div class="deck lead-deck" role="group" aria-roledescription="carousel" aria-label="Programs the agent wrote to react in real time">
+          <div aria-live="polite" aria-atomic="true">
+            <figure>
+              <img width="960" height="540" src="dragon/2-021443.jpg" alt="The Ender Dragon’s purple eyes are just above the crosshair as the player aims an axe.">
+              <figcaption>
+                <div class="frame-name">Dragon run 02 · Normal&nbsp;· Aiming mid-jump</div>
+                <p>The agent wrote a program that tracked the dragon’s eyes. Just <strong>215&nbsp;ms after pressing jump</strong>, it corrected its aim in midair without waiting for the model.</p>
+                <a href="./dragon/#battle">See the attack <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+              </figcaption>
+            </figure>
+            <figure inert>
+              <div class="movie">
+                <video width="960" height="540" controls playsinline preload="none"
+                    poster="frames/24859814-34351.jpg" src="deflection.mp4"
+                    aria-label="The player deflects a fireball back at a ghast" aria-describedby="fireball-caption">
+                  <a href="deflection.mp4">Watch the final 14 seconds</a>
+                </video>
+                <button class="play" type="button" hidden>
+                  <span><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1L15 8 3 15Z"/></svg> Watch the fight · 14s</span>
+                </button>
+              </div>
+              <figcaption id="fireball-caption">
+                <div class="frame-name">Ghast hunt · GPT-6.3 Astra · Run 03</div>
+                <p>Our standard agent wrote a program that tracked an incoming fireball as it grew on screen. It timed the swing that sent the fireball back, <strong>killing the ghast</strong>.</p>
+                <a href="./combat/#ghast">See the timing <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+              </figcaption>
+            </figure>
+            <figure inert>
+              <img width="960" height="540" src="dragon/3-015233.jpg" alt="The crosshair follows a pink pig running through tall grass.">
+              <figcaption>
+                <div class="frame-name">Dragon run 03 · Normal&nbsp;· Hunting for food</div>
+                <p>The agent wrote a program that tracked a pig by its pink pixels. In just <strong>3.4&nbsp;seconds</strong>, it adjusted the camera 16 times and attacked three times.</p>
+                <a href="./dragon/#hunting">Hunt details <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+              </figcaption>
+            </figure>
+            <figure id="finish" inert>
+              <div class="movie">
+                <video width="960" height="540" controls playsinline preload="none"
+                    poster="dragon/6-victory.jpg" src="dragon/6-finish.mp4"
+                    aria-label="The final axe swings and the Free the End advancement on Hard difficulty" aria-describedby="dragon-caption">
+                  <a href="dragon/6-finish.mp4">Watch the final 22 seconds</a>
+                </video>
+                <button class="play" type="button" hidden>
+                  <span><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1L15 8 3 15Z"/></svg> Watch the finish · 22s</span>
+                </button>
+              </div>
+              <figcaption id="dragon-caption">
+                <div class="frame-name">Dragon run 06 · Hard · 48h 25m</div>
+                <p>The agent’s program watched the screen and timed <strong>74 swings</strong> of a stone axe. When the health bar looked empty, the program stopped. A separate attack command finished the fight.</p>
+                <a href="./dragon/#run06">Explore the fight <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+              </figcaption>
+            </figure>
           </div>
-          <figcaption id="dragon-caption">
-            <div class="frame-name">Run 06 · Hard difficulty · 48h 25m</div>
-            The agent stood still and looked straight up. A program it wrote watched the screen and decided when to swing.
-            <a href="./dragon/#run06">Explore the fight <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
-          </figcaption>
-        </figure>
+          <div class="steps" hidden>
+            <button type="button" aria-label="Previous example"><svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></button>
+            <span>1 / 4</span>
+            <button type="button" aria-label="Next example"><svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></button>
+          </div>
+        </div>
         <div class="journey">
           <p>To reach the End, the agent had to gather resources, craft tools, build a Nether portal, fight blazes for their rods, obtain ender pearls, <a href="./dragon/#stronghold">locate a stronghold</a> and activate the End portal.</p>
         </div>
@@ -86,7 +129,7 @@
       <div>
         <div class="label">Three models · 33 attempts</div>
         <h2>Signs of rapid progress</h2>
-        <p>In a separate experiment, we tested three models with our standard agent. The median time to craft a diamond pickaxe fell from <strong>4h 14m to 44m</strong>.</p>
+        <p>In an earlier experiment, we tested three models with our standard agent. The median time to craft a diamond pickaxe fell from <strong>4h 14m to 44m</strong>.</p>
       </div>
       <div class="plot">
         <table class="speed" aria-label="Standard agent. Median time to craft a diamond pickaxe and ghast hunts won within five days">
@@ -159,7 +202,7 @@
             <p>With GPT-6.3 Astra the agent finished all four ghast and blaze hunts within 60 hours. GPT-6.2 Astra finished two of five by then.</p>
             <p id="outcomes">A dash means no attempt. <span id="disconnect">One GPT-6.2 ghast run ended in a disconnect, which counted as a failure.</span> Another timed out at 120 hours.</p>
             <p>These small samples suggest rapid improvement on this map. The first batches used an earlier Codex version. The dragon runs used a different agent setup and are separate from these totals.</p>
-            <a class="inline" href="#materials">Results and run files <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
+            <a class="inline" href="#archive">Results and run files <svg aria-hidden="true"><use href="../assets/icons.svg#arrow"/></svg></a>
           </div>
         </div>
       </details>
@@ -193,29 +236,59 @@
         <h2>How fast does a robot need to think?</h2>
       </div>
       <div>
-        <p>In Minecraft, the agent wrote programs that reacted quickly. It also built shelters and traps that made timing less critical.</p>
+        <p>In Minecraft, the agent wrote programs that reacted to the screen without waiting for the language model.</p>
         <p>Could a language model develop, train and coordinate faster subagents to control a physical robot?</p>
         <details>
           <summary>How we ran the experiments <span class="expand" aria-hidden="true"></span></summary>
           <p>Our <a href="../#protocol">environment-agnostic agent</a> played Minecraft Java 1.21.1 in Survival mode in real time. Each attempt began empty-handed on a fresh copy of seed 123456. The agent could read the latest frame whenever it chose. It had no game commands, debug screen or hidden game state. A separate evaluator checked each goal. Deaths allowed respawning.</p>
           <p><strong>Model comparison.</strong> We used the standard <code>agent_v1_08_wstop3</code> agent, maximum reasoning effort, Normal difficulty and a five-day limit. The first GPT-6 and GPT-6.2 batches used Codex 0.170.0, the rest 0.177.4. All pickaxe attempts used the same Codex version. The selector shows checkpoints in the same runs. Our <a href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/analysis_scripts/minecraft_realtime/analysis_v1.py">analysis script</a> reads the server’s verdicts.</p>
-          <p><strong>Dragon runs.</strong> We used a <a href="./dragon/#setup">real-time variant</a> with GPT-6.3 Astra and a 20-day limit. Runs 02 and 03 used Normal difficulty. Run 06 used Hard.</p>
+          <p><strong>Dragon runs.</strong> We used a <a href="./dragon/#setup">real-time variant</a> with GPT-6.3 Astra and a 20-day limit. Dragon runs 02 and 03 used Normal difficulty. Dragon run 06 used Hard.</p>
         </details>
       </div>
     </section>
 
     <section id="materials" class="files">
-      <div>
-        <h2>Experiment files</h2>
-        <p>These files cover the 33 attempts in the model comparison. The <a href="./dragon/#setup">dragon study</a> has its own results.</p>
-      </div>
-      <div class="filelinks">
-        <a class="button" href="runs.csv" download>Results CSV ↓</a>
-        <a class="button" href="run_config.yaml" download aria-label="Download the GPT-6.3 Astra Run 01 configuration">Run config ↓</a>
-        <a class="button" href="https://www.dropbox.com/scl/fi/ixd1081b01xtg6x32ma61/minecraft-experiments.tar.zst?rlkey=1oc4lkwcu7znfhd0oqcjtc2j9&amp;st=p42bx7if&amp;dl=0" target="_blank" rel="noopener">Run archive <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg></a>
-      </div>
-      <p class="micro">The GPT-6.3 Astra Run 01 config covers all four tasks. Add your Codex account names to <code>accounts</code> and follow the <a href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/src/server/environments/minecraft_realtime/README.md#run-an-experiment">setup guide</a>.</p>
-      <p class="micro" id="archive">The archive includes agent logs and workspaces. The CSV lists the folder for each attempt. The final GPT-6.2 ghast run was archived before its 120-hour timeout. The CSV includes its final result.</p>
+      <h2>Experiment files</h2>
+      <p><strong>Both experiments used real-time Minecraft.</strong> The game kept running while the language model thought. Both agents were environment-agnostic and could write their own programs to play the game.</p>
+
+      <article class="experiment" id="dragon-files" aria-labelledby="dragon-files-title">
+        <div>
+          <h3 id="dragon-files-title">Defeating the Ender Dragon</h3>
+          <p class="file-meta"><strong>Real-time optimized agent</strong> · GPT-6.3 Astra · 3 runs</p>
+          <p>We instructed the agent to send actions directly to the EnvTraverse server via HTTP and suggested that it write its own client for sequences of actions requiring fast reactions.</p>
+        </div>
+        <div>
+          <div class="filelinks">
+            <a class="button" href="dragon/dragon-runs.csv" download aria-label="Results CSV for the three Ender Dragon runs">Results CSV ↓</a>
+            <a class="button" href="dragon/run_config.yaml" download aria-label="Config for Dragon run 06 on Hard">Run config ↓</a>
+            <a class="button" href="https://www.dropbox.com/scl/fi/9nza6o1v03jp8h67n3yv6/minecraft-dragon-experiments.tar.zst?rlkey=v79bug8h3oobwzqdp8vz9p15r&amp;st=asuep7cl&amp;dl=0" target="_blank" rel="noopener" aria-label="Run archive for the Ender Dragon experiments on Dropbox, 172 MiB">Run archive <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg></a>
+          </div>
+          <p class="micro">The archive (172 MiB) includes agent logs, workspaces, configs and the exact EnvTraverse source code used in each run.</p>
+          <p class="micro">The CSV lists each run’s folder in the archive. For new experiments, we recommend the <strong>Dragon run 06 config</strong> (Hard difficulty).</p>
+        </div>
+      </article>
+
+      <article class="experiment" id="archive" aria-labelledby="comparison-files-title">
+        <div>
+          <h3 id="comparison-files-title">Comparing three generations of language models</h3>
+          <p class="file-meta"><strong>Standard agent</strong> · GPT-6, GPT-6.2 and GPT-6.3 Astra · 33 attempts</p>
+          <p>We used our standard environment-agnostic agent from <a href="../scaffolding/">previous studies</a>. It comes with a Python client that sends one action at a time. Starting the client for each action adds approximately 100 ms of latency, which can be significant in real-time environments.</p>
+        </div>
+        <div>
+          <div class="filelinks">
+            <a class="button" href="runs.csv" download aria-label="Results CSV for the 33 model comparison attempts">Results CSV ↓</a>
+            <a class="button" href="run_config.yaml" download aria-label="Run config for GPT-6.3 Astra Run 01 across all four tasks">Run config ↓</a>
+            <a class="button" href="https://www.dropbox.com/scl/fi/ixd1081b01xtg6x32ma61/minecraft-experiments.tar.zst?rlkey=1oc4lkwcu7znfhd0oqcjtc2j9&amp;st=p42bx7if&amp;dl=0" target="_blank" rel="noopener" aria-label="Run archive for the model comparison on Dropbox, 4.98 GiB">Run archive <svg aria-hidden="true"><use href="../assets/icons.svg#external"/></svg></a>
+          </div>
+          <p class="micro">The archive (4.98 GiB) includes agent logs, workspaces and configs for all 33 attempts. The CSV lists the folder for each attempt.</p>
+        </div>
+      </article>
+
+      <details>
+        <summary>How to run an experiment <span class="expand" aria-hidden="true"></span></summary>
+        <p>Choose the Dragon run 06 config for the Ender Dragon or the GPT-6.3 Astra Run 01 config for all four comparison tasks. Save it as <code>run_config.yaml</code> in a fresh experiment directory and add your Codex account names to <code>accounts</code>.</p>
+        <p>Follow the <a href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/src/server/environments/minecraft_realtime_v2/README.md#run-an-experiment">dragon setup guide</a> or the <a href="https://github.com/astroseger/envtraverse/blob/main/envtraverse_v0.1/src/server/environments/minecraft_realtime/README.md#run-an-experiment">model comparison setup guide</a>. Use your downloaded config in place of the example in the guide.</p>
+      </details>
     </section>
   </main>
 

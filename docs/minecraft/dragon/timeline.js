@@ -45,7 +45,7 @@
     note.textContent = moments.filter(([t]) => t <= time).at(-1)[1];
     const src = 'run06/' + file + '.jpg';
     if (image.getAttribute('src') !== src) image.src = src;
-    image.alt = 'Run 06, axe fight at ' + Math.max(0, at).toFixed(1) + ' seconds. The visible health bar spans ' + pixels + ' pixels.';
+    image.alt = 'Dragon run 06, axe fight at ' + Math.max(0, at).toFixed(1) + ' seconds. The visible health bar spans ' + pixels + ' pixels.';
     for (const button of buttons) {
       button.setAttribute('aria-pressed', Number(button.dataset.time) === time);
     }

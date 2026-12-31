@@ -1,0 +1,34 @@
+agent: realtime_agent_v1_08_wstop3
+agent_parameters:
+  model: gpt-6.3-astra
+  reasoning_effort: max
+  max_recovery_attempts: 80
+
+agent_docker_build_args:
+  CODEX_VERSION: "0.177.4"
+environment: minecraft_realtime_v2
+environment_parameters:
+  minecraft_task_timeout_seconds: 1728000 # 20 days
+  difficulty: hard
+  hardcore: false
+  seed: 123456
+  width: 960
+  height: 540
+  render_fps: 20
+  record_fps: 1
+  startup_timeout_seconds: 600
+mem_disk_mounts:
+  - mount: /latest_frame
+    size: 10mb
+server_mounts:
+  - source: ./run_mc/socket
+    target: /run/minecraft-realtime
+games:
+  - kill_ender_dragon
+accounts: []
+rotate_codex_accounts_on_recovery: true
+
+runner:
+  container_memory_gib: 64
+  process_data_soft_limit_gib: 32
+  process_data_hard_limit_gib: 32
