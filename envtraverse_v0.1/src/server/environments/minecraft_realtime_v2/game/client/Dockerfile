@@ -17,7 +17,12 @@ RUN patch -p1 --fuzz=0 --forward < glfw-x11-rollover.patch \
        -DGLFW_BUILD_EXAMPLES=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_DOCS=OFF \
     && cmake --build out --parallel 4
 
-FROM base
+FROM gradle:8.10.2-jdk21@sha256:963d59f7f22767da4efbcf46b661361b61af5fb88b0309da1071c4234c647eba AS menu-guard
+WORKDIR /build
+COPY client/menu_guard/ ./
+RUN --mount=type=cache,target=/build-cache,sharing=locked gradle --gradle-user-home /build-cache --no-daemon build
+
+FROM base AS assets
 
 ENV DEBIAN_FRONTEND=noninteractive \
     DISPLAY=:99 \
@@ -52,6 +57,8 @@ COPY client/install_assets.py /opt/minecraft-realtime/install_assets.py
 USER minecraft
 RUN python /opt/minecraft-realtime/install_assets.py
 
+FROM assets
+COPY --from=menu-guard /build/build/libs/minecraft-realtime-menu-guard-1.0.0.jar /opt/envtraverse/menu-guard.jar
 COPY --from=glfw /build/out/src/libglfw.so.3.4 /opt/envtraverse/libglfw.so
 COPY client/*.py client/openbox.xml /app/client/
 COPY bridge/*.py /app/bridge/

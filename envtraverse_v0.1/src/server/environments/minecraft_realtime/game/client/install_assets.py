@@ -16,19 +16,28 @@ import time
 
 
 MINECRAFT_VERSION = "1.21.1"
+FABRIC_LOADER_VERSION = "0.16.10"
+CLIENT_VERSION = f"fabric:{MINECRAFT_VERSION}:{FABRIC_LOADER_VERSION}"
 PORTABLEMC_VERSION = "5.0.6"
 STAMP_NAME = ".minecraft-realtime-assets.json"
-STAMP = {"schema_version": 1, "minecraft_version": MINECRAFT_VERSION,
+STAMP = {"schema_version": 2, "minecraft_version": MINECRAFT_VERSION,
+         "fabric_loader_version": FABRIC_LOADER_VERSION,
          "portablemc_version": PORTABLEMC_VERSION}
 
 
 def complete_layout(root: Path) -> bool:
-    version = root / "versions" / MINECRAFT_VERSION
+    # PortableMC stores the Fabric profile alongside its vanilla parent.
+    profile = CLIENT_VERSION.replace(":", "-")
+    fabric = root / "libraries/net/fabricmc"
+    loader = f"fabric-loader/{FABRIC_LOADER_VERSION}/fabric-loader-{FABRIC_LOADER_VERSION}.jar"
+    intermediary = f"intermediary/{MINECRAFT_VERSION}/intermediary-{MINECRAFT_VERSION}.jar"
     return (all((root / name).is_dir() for name in ("assets", "libraries", "versions"))
             and (root / "assets/indexes").is_dir()
             and any((root / "assets/indexes").glob("*.json"))
-            and (version / f"{MINECRAFT_VERSION}.json").is_file()
-            and (version / f"{MINECRAFT_VERSION}.jar").is_file())
+            and (fabric / loader).is_file() and (fabric / intermediary).is_file()
+            and (root / "versions" / MINECRAFT_VERSION / f"{MINECRAFT_VERSION}.json").is_file()
+            and (root / "versions" / profile / f"{profile}.json").is_file()
+            and (root / "versions" / profile / f"{profile}.jar").is_file())
 
 
 def cached_assets_ready(root: Path) -> bool:
@@ -42,10 +51,10 @@ def cached_assets_ready(root: Path) -> bool:
 def install(destination: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="minecraft-realtime-assets-") as temporary:
         source = Path(temporary)
-        command = ["portablemc", "--main-dir", str(source), "start", MINECRAFT_VERSION,
+        command = ["portablemc", "--main-dir", str(source), "start", CLIENT_VERSION,
                    "--dry", "--jvm", "/opt/java/openjdk/bin/java", "--username", "AgentPlayer"]
         for attempt in range(1, 4):
-            print(f"Preparing image assets: Minecraft {MINECRAFT_VERSION}, attempt {attempt}/3", flush=True)
+            print(f"Preparing image assets: {CLIENT_VERSION}, attempt {attempt}/3", flush=True)
             result = subprocess.run(command, check=False)
             if result.returncode == 0:
                 break

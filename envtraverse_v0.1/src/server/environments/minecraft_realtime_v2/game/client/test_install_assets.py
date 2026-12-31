@@ -12,11 +12,16 @@ from . import install_assets
 
 
 def layout(root):
-    for directory in ("assets/indexes", "libraries", "versions/1.21.1"):
-        (root / directory).mkdir(parents=True, exist_ok=True)
-    (root / "assets/indexes/17.json").write_text("{}")
-    (root / "versions/1.21.1/1.21.1.json").write_text("{}")
-    (root / "versions/1.21.1/1.21.1.jar").write_bytes(b"jar")
+    for path in (
+        "assets/indexes/17.json",
+        "versions/1.21.1/1.21.1.json",
+        "versions/fabric-1.21.1-0.16.10/fabric-1.21.1-0.16.10.json",
+        "versions/fabric-1.21.1-0.16.10/fabric-1.21.1-0.16.10.jar",
+        "libraries/net/fabricmc/fabric-loader/0.16.10/fabric-loader-0.16.10.jar",
+        "libraries/net/fabricmc/intermediary/1.21.1/intermediary-1.21.1.jar",
+    ):
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_bytes(b"{}")
 
 
 class ImageAssetsTests(unittest.TestCase):
@@ -24,6 +29,7 @@ class ImageAssetsTests(unittest.TestCase):
         calls = []
         def installer(command, check):
             self.assertFalse(check)
+            self.assertEqual(command[command.index("start") + 1], "fabric:1.21.1:0.16.10")
             self.assertIn("--dry", command)
             self.assertIn("--jvm", command)
             self.assertNotIn("--auth", command)
@@ -68,5 +74,8 @@ class ImageAssetsTests(unittest.TestCase):
             self.assertFalse(install_assets.cached_assets_ready(root))
             marker.write_text(json.dumps(install_assets.STAMP))
             self.assertTrue(install_assets.cached_assets_ready(root))
-            (root / "versions/1.21.1/1.21.1.jar").unlink()
-            self.assertFalse(install_assets.cached_assets_ready(root))
+            for artifact in list(root.rglob("*.jar")) + list((root / "versions").rglob("*.json")):
+                with self.subTest(artifact=artifact):
+                    artifact.unlink()
+                    self.assertFalse(install_assets.cached_assets_ready(root))
+                    layout(root)
