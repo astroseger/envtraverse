@@ -44,6 +44,9 @@ def session_key(value) -> str:
 
 
 class RuntimeService:
+    settings_type = Settings
+    session_type = Session
+
     def __init__(self, run_root: Path, *, accept_eula: bool = False,
                  backend_factory=DockerBackend, clock=time.monotonic, network_factory=RuntimeNetwork):
         self.run_root = run_root.resolve()
@@ -116,7 +119,7 @@ class RuntimeService:
     def start(self, key: str, token: str, game_id: str, raw_settings: dict, resources: dict | None = None):
         try:
             resources = parse_resource_context(resources, session_id=key)
-            settings = Settings.from_dict(raw_settings)
+            settings = self.settings_type.from_dict(raw_settings)
             task = get_task(game_id)
             if settings.difficulty == "peaceful" and task.get("requires_hostiles"):
                 raise ValueError("This task requires hostile mobs; choose easy, normal, or hard difficulty")
@@ -137,10 +140,11 @@ class RuntimeService:
                 directory.mkdir()
                 self.network.create()  # Idempotent for direct RuntimeService callers.
                 viewer = None if self.viewer_base is None else self.viewer_base + f"/sessions/{key}/view"
-                session = Session(session_id=key, owner_token=token, task=task, settings=settings,
-                                  run_root=self.run_root, directory=directory, accept_eula=self.accept_eula,
-                                  backend_factory=partial(self.backend_factory, network_name=self.network.name),
-                                  clock=self.clock, viewer_url=viewer, resources=resources)
+                session = self.session_type(
+                    session_id=key, owner_token=token, task=task, settings=settings,
+                    run_root=self.run_root, directory=directory, accept_eula=self.accept_eula,
+                    backend_factory=partial(self.backend_factory, network_name=self.network.name),
+                    clock=self.clock, viewer_url=viewer, resources=resources)
             except Exception as error:
                 LOGGER.exception("Session preparation failed: %s", key)
                 atomic_json(directory / "result.json", {"session_id": key, "task_id": game_id,
@@ -310,7 +314,7 @@ class SpectatorServer(ThreadingHTTPServer):
         super().__init__(address, SpectatorHandler)
 
 
-def main(argv=None):
+def main(argv=None, *, service_factory=RuntimeService):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-root", type=Path, default=Path.cwd())
     parser.add_argument("--spectator-host", default="127.0.0.1")
@@ -323,7 +327,7 @@ def main(argv=None):
         parser.error("spectator-port must be in 0..65535")
     build_images(os.environ)
     image_lock = pin_images()
-    service = RuntimeService(args.run_root,
+    service = service_factory(args.run_root,
                              accept_eula=args.accept_eula or os.getenv("EULA", "").lower() == "true")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(service.directory / "runtime.log")])

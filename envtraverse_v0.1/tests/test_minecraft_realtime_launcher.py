@@ -3,19 +3,21 @@ from __future__ import annotations
 from importlib import import_module
 import json
 from pathlib import Path
-import sys
+import subprocess
 from unittest.mock import Mock
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
 from src.controller import run_funs as rf
 import run_controller as controller
 import run_controller_mc as mc
 
+ROOT = Path(__file__).resolve().parents[1]
+ENDLESS = "minecraft_realtime_endless_hardcore_v2"
+MINECRAFT_ENVIRONMENTS = ("minecraft_realtime", "minecraft_realtime_v2", ENDLESS)
 
-@pytest.mark.parametrize("name", ["minecraft_realtime", "minecraft_realtime_v2"])
+
+@pytest.mark.parametrize("name", MINECRAFT_ENVIRONMENTS)
 def test_example_selects_matching_environment_and_settings(tmp_path, name):
     paths = rf.RunPaths(tmp_path)
     (paths.run_mc_dir / "socket").mkdir(parents=True)
@@ -27,6 +29,19 @@ def test_example_selects_matching_environment_and_settings(tmp_path, name):
     parameters = config.environment.parameters
     assert settings.from_dict(parameters).to_dict() == parameters
     assert ("capture_fps" in parameters) == (name == "minecraft_realtime")
+    if name == ENDLESS:
+        assert config.agent == "realtime_agent_v1_08_wstop3"
+        assert parameters["seed_mode"] == "fixed"
+        assert parameters["difficulty"] == "normal" and "hardcore" not in parameters
+
+
+def test_endless_runtime_help_outside_repo(tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    script = ROOT / "src/server/environments" / ENDLESS / "host_runtime/run.sh"
+    result = subprocess.run(["bash", str(script), "--help"], cwd=tmp_path, text=True,
+                            capture_output=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    assert "--run-root" in result.stdout
 
 
 def test_minecraft_revision_marks_local_changes_and_tolerates_missing_git(monkeypatch):
@@ -41,7 +56,15 @@ def test_minecraft_revision_marks_local_changes_and_tolerates_missing_git(monkey
     assert "git_head=unavailable" in log.call_args.args[0]
 
 
-@pytest.mark.parametrize("name", ["minecraft_realtime", "minecraft_realtime_v2"])
+def test_endless_revision_includes_the_shared_v2_game(monkeypatch):
+    git = Mock(side_effect=["b" * 40, " M src/server/environments/minecraft_realtime_v2/game/client/runtime.py"])
+    monkeypatch.setattr(controller.subprocess, "check_output", git)
+    controller.log_minecraft_revision(ENDLESS)
+    assert git.call_args.args[0][-2:] == [
+        f"src/server/environments/{ENDLESS}", "src/server/environments/minecraft_realtime_v2"]
+
+
+@pytest.mark.parametrize("name", MINECRAFT_ENVIRONMENTS)
 def test_session_id_is_assigned_and_cannot_be_overridden(tmp_path, name):
     paths = rf.RunPaths(tmp_path)
     assert paths.run_mc_dir == tmp_path / "run_mc"
@@ -56,7 +79,7 @@ def test_session_id_is_assigned_and_cannot_be_overridden(tmp_path, name):
             "environment_parameters": {"session_id": "a" * 32}}, tmp_path / "config.yaml", paths=paths)
 
 
-@pytest.mark.parametrize("name", ["minecraft_realtime", "minecraft_realtime_v2"])
+@pytest.mark.parametrize("name", MINECRAFT_ENVIRONMENTS)
 def test_missing_server_mount_points_to_selected_runtime(tmp_path, name):
     config = {"environment": name, "server_mounts": [{"source": "./run_mc/socket", "target": "/run/minecraft-realtime"}]}
     with pytest.raises(RuntimeError, match=f"/{name}/host_runtime/run.sh"):
@@ -82,11 +105,11 @@ def test_wrapper_requires_eula_before_starting_any_process(tmp_path, monkeypatch
 def test_wrapper_rejects_unknown_minecraft_version(tmp_path):
     config = tmp_path / "config.yaml"
     config.write_text("environment: minecraft_realtime_v3\n")
-    with pytest.raises(RuntimeError, match="minecraft_realtime or minecraft_realtime_v2"):
+    with pytest.raises(RuntimeError, match=" or ".join(MINECRAFT_ENVIRONMENTS)):
         mc.run_experiment(ROOT, config, paths=rf.RunPaths(tmp_path), accept_eula=True)
 
 
-@pytest.mark.parametrize("name", ["minecraft_realtime", "minecraft_realtime_v2"])
+@pytest.mark.parametrize("name", MINECRAFT_ENVIRONMENTS)
 def test_wrapper_reports_invalid_render_fps_before_image_preparation(tmp_path, monkeypatch, capsys, name):
     config = tmp_path / "run_config.yaml"
     config.write_text(f"environment: {name}\nenvironment_parameters:\n  render_fps: 15\n")
@@ -98,6 +121,7 @@ def test_wrapper_reports_invalid_render_fps_before_image_preparation(tmp_path, m
 @pytest.mark.parametrize("name,tag", [
     ("minecraft_realtime", "minecraft-realtime"),
     ("minecraft_realtime_v2", "minecraft-realtime-v2"),
+    (ENDLESS, "minecraft-realtime-v2"),
 ])
 def test_wrapper_builds_before_pinning_and_drains_runtime_after_controller(tmp_path, monkeypatch, name, tag):
     monkeypatch.delenv("MC_SERVER_IMAGE", raising=False)
@@ -119,7 +143,8 @@ def test_wrapper_builds_before_pinning_and_drains_runtime_after_controller(tmp_p
         calls.append(("pin", None))
         return {}
     monkeypatch.setattr(mc, "start_process", start)
-    monkeypatch.setattr(f"src.server.environments.{name}.images.pin_images", pin)
+    game_package = "minecraft_realtime_v2" if name == ENDLESS else name
+    monkeypatch.setattr(f"src.server.environments.{game_package}.images.pin_images", pin)
     monkeypatch.setattr(mc.subprocess, "Popen", lambda *a, **kw: Process("controller"))
     monkeypatch.setattr(mc, "wait_process", lambda *a, **kw: 0)
     monkeypatch.setattr(mc, "wait_ready", lambda *a, **kw: {"status": "ready"})
@@ -129,16 +154,16 @@ def test_wrapper_builds_before_pinning_and_drains_runtime_after_controller(tmp_p
     builds = [command for kind, command in calls if kind == "start" and command[:2] == ["docker", "build"]]
     assert len(builds) == 2
     assert calls.index(("pin", None)) == len(builds)
-    package = ROOT / "src/server/environments" / name
+    packages = ROOT / "src/server/environments"
     for service, command in zip(("server", "client"), builds):
         assert command[command.index("-t") + 1] == f"{tag}-{service}"
-        assert Path(command[command.index("-f") + 1]) == package / "game" / service / "Dockerfile"
+        assert Path(command[command.index("-f") + 1]) == packages / game_package / "game" / service / "Dockerfile"
         assert "--no-cache" not in command
         assert "--pull" not in command
     assert [label for kind, label in calls if kind == "stop"] == ["setup", "controller", "runtime"]
     runtime_command = next(command for kind, command in calls
                            if kind == "start" and command[1].endswith("run.sh"))
-    assert Path(runtime_command[1]) == package / "host_runtime/run.sh"
+    assert Path(runtime_command[1]) == packages / name / "host_runtime/run.sh"
     assert "--max-sessions" not in runtime_command
 
 

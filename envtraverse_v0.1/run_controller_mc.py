@@ -90,7 +90,7 @@ def run_experiment(source_root: Path, run_config: Path, *, paths=None,
     if type(spectator_port) is not int or not 0 <= spectator_port <= 65535:
         raise RuntimeError("spectator_port must be between 0 and 65535")
     name = config["environment"]
-    package = f"src.server.environments.{name}"
+    package = f"src.server.environments.{rf.MINECRAFT_GAME_PACKAGES[name]}"
     images = import_module(f"{package}.images")
     parameters = config.get("environment_parameters", {})
     if isinstance(parameters, dict) and "render_fps" in parameters:

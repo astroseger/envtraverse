@@ -234,7 +234,8 @@ def log_minecraft_revision(name: str) -> None:
 
     try:
         head = git("rev-parse", "HEAD")
-        modified = bool(git("status", "--porcelain", "--", f"src/server/environments/{name}"))
+        packages = dict.fromkeys((name, rf.MINECRAFT_GAME_PACKAGES[name]))
+        modified = bool(git("status", "--porcelain", "--", *(f"src/server/environments/{p}" for p in packages)))
     except (OSError, subprocess.SubprocessError):
         rf.LOGGER.info("environment=%s git_head=unavailable", name)
         return

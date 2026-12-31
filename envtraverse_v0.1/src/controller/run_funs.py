@@ -42,7 +42,12 @@ SERVER_START_TIMEOUT_SECONDS = 1800.0
 PROXY_PORT = 3128
 LOGGER = logging.getLogger("arc-runner")
 SERVER_MANAGED_VARIABLES = frozenset({"ENV_SERVER_HOST", "ENV_SERVER_PORT", mv.RESOURCE_ENVIRONMENT_VARIABLE})
-MINECRAFT_ENVIRONMENTS = ("minecraft_realtime", "minecraft_realtime_v2")
+MINECRAFT_GAME_PACKAGES = {
+    "minecraft_realtime": "minecraft_realtime",
+    "minecraft_realtime_v2": "minecraft_realtime_v2",
+    "minecraft_realtime_endless_hardcore_v2": "minecraft_realtime_v2",
+}
+MINECRAFT_ENVIRONMENTS = tuple(MINECRAFT_GAME_PACKAGES)
 HOST_RUNTIME_ENVIRONMENTS = ("terminal_bench", *MINECRAFT_ENVIRONMENTS)
 
 
