@@ -468,7 +468,17 @@ For concurrent runs, pass `--spectator-port 0` to select a free port.
 
 For each new Minecraft run, `run/runner.log` records the environment name and,
 when available, the Git commit and whether the environment directory had local
-changes. The image IDs are in `run_mc/runtime.json`.
+changes. The runtime records the image IDs and run-specific tags in
+`run_mc/runtime.json`. Each default Minecraft image keeps a unique tag until
+shutdown so other builds can replace `:latest` between games or retries.
+Keep any custom images available yourself for the entire run.
+
+The launcher records the tags it owns in `minecraft_images.json` at the run
+root before building. Successful cleanup removes this temporary file. If a
+crash leaves it behind, first check that the launcher, runtime and containers
+have stopped. Remove only the listed tags with `docker image rm --no-prune <tag>`
+and then remove the file. A build interrupted before completion may have
+created only some of the listed tags.
 
 Some experiments on the development branch used the name `minecraft_realtime`
 for the improved implementation before v2 was named. Check the source revision

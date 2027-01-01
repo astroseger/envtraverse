@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from functools import partial
 from importlib import import_module
+from io import StringIO
 import json
 from pathlib import Path
+import re
 import subprocess
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -118,63 +122,126 @@ def test_wrapper_reports_invalid_render_fps_before_image_preparation(tmp_path, m
     assert "render_fps must be an integer multiple of 10" in capsys.readouterr().err
 
 
+def mock_launcher(tmp_path, monkeypatch, name, *, failure=None):
+    """Exercise the real image lifecycle with a simulated Docker image store."""
+    for key in ("MC_SERVER_IMAGE", "MC_CLIENT_IMAGE"):
+        for suffix in ("", "_REFERENCE", "_RUN_TAG"):
+            monkeypatch.delenv(key + suffix, raising=False)
+    config = tmp_path / "config.yaml"
+    config.write_text(f"environment: {name}\n")
+    package = rf.MINECRAFT_GAME_PACKAGES[name]
+    images = import_module(f"src.server.environments.{package}.images")
+    ids = {"server": "sha256:" + "1" * 64, "client": "sha256:" + "2" * 64}
+    store = {}
+    state = SimpleNamespace(builds=[], events=[], tags={}, ids=ids, store=store)
+
+    def inspect(reference):
+        if reference not in store:
+            return None
+        return {"reference": reference, "id": store[reference], "prepared": True}
+
+    def start(root, command, **kwargs):
+        if command[:2] == ["docker", "build"]:
+            # Crash recovery must be possible even if the first build fails.
+            state.tags = json.loads((tmp_path / "minecraft_images.json").read_text())
+            service = ("server", "client")[len(state.builds)]
+            state.builds.append(command)
+            if not (failure == "build" and service == "client"):
+                store[state.tags[service]] = ids[service]
+                # Another run has already replaced the shared tag by pin time.
+                store[images.DEFAULT_IMAGES[service]] = "sha256:" + "f" * 64
+            return SimpleNamespace(label="setup", service=service)
+        state.runtime_command = command
+        state.runtime_env = dict(kwargs["env"])
+        return SimpleNamespace(label="runtime", stdout=StringIO())
+
+    def wait(process, shutdown, **kwargs):
+        if process.label == "setup" and len(state.builds) == 2:
+            if failure == "interrupt":
+                raise KeyboardInterrupt
+            if failure == "build":
+                return 1
+        return 0
+
+    def ready(*args, **kwargs):
+        if failure == "startup":
+            raise RuntimeError("runtime startup failed")
+        return {"status": "ready"}
+
+    def stop(process, **kwargs):
+        if process:
+            if process.label == "setup":
+                assert kwargs.get("group")
+                state.events.append("stop-" + process.service)
+            else:
+                state.events.append("stop-" + process.label)
+
+    def remove(command, **kwargs):
+        assert command[:4] == ["docker", "image", "rm", "--no-prune"]
+        for tag in command[4:]:
+            assert tag in state.tags.values()
+            state.events.append("remove")
+            if store.pop(tag, None) is None:
+                return subprocess.CompletedProcess(command, 1, stderr=f"No such image: {tag}")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(images, "inspect_image", inspect)
+    monkeypatch.setattr(mc, "start_process", start)
+    monkeypatch.setattr(mc, "stop_process", stop)
+    monkeypatch.setattr(mc, "wait_process", wait)
+    monkeypatch.setattr(mc, "wait_ready", ready)
+    monkeypatch.setattr(mc.subprocess, "Popen", lambda *a, **kw: SimpleNamespace(label="controller"))
+    monkeypatch.setattr(mc.subprocess, "run", remove)
+    state.launch = partial(mc.run_experiment, ROOT, config, paths=rf.RunPaths(tmp_path), accept_eula=True)
+    return state
+
+
 @pytest.mark.parametrize("name,tag", [
     ("minecraft_realtime", "minecraft-realtime"),
     ("minecraft_realtime_v2", "minecraft-realtime-v2"),
     (ENDLESS, "minecraft-realtime-v2"),
 ])
-def test_wrapper_builds_before_pinning_and_drains_runtime_after_controller(tmp_path, monkeypatch, name, tag):
-    monkeypatch.delenv("MC_SERVER_IMAGE", raising=False)
-    monkeypatch.delenv("MC_CLIENT_IMAGE", raising=False)
-    config = tmp_path / "config.yaml"
-    config.write_text(f"environment: {name}\n")
-    calls = []
-    class Process:
-        stdout = iter(())
-        def __init__(self, label): self.label = label
-    class Thread:
-        def __init__(self, **kwargs): pass
-        def start(self): pass
-        def join(self, **kwargs): pass
-    def start(root, command, **kwargs):
-        calls.append(("start", command))
-        return Process("runtime" if command[1].endswith("run.sh") else "setup")
-    def pin(environment):
-        calls.append(("pin", None))
-        return {}
-    monkeypatch.setattr(mc, "start_process", start)
-    game_package = "minecraft_realtime_v2" if name == ENDLESS else name
-    monkeypatch.setattr(f"src.server.environments.{game_package}.images.pin_images", pin)
-    monkeypatch.setattr(mc.subprocess, "Popen", lambda *a, **kw: Process("controller"))
-    monkeypatch.setattr(mc, "wait_process", lambda *a, **kw: 0)
-    monkeypatch.setattr(mc, "wait_ready", lambda *a, **kw: {"status": "ready"})
-    monkeypatch.setattr(mc.threading, "Thread", Thread)
-    monkeypatch.setattr(mc, "stop_process", lambda p, **kw: calls.append(("stop", p.label)) if p else None)
-    assert mc.run_experiment(ROOT, config, paths=rf.RunPaths(tmp_path), accept_eula=True) == 0
-    builds = [command for kind, command in calls if kind == "start" and command[:2] == ["docker", "build"]]
-    assert len(builds) == 2
-    assert calls.index(("pin", None)) == len(builds)
+def test_wrapper_keeps_run_images_until_runtime_stops(tmp_path, monkeypatch, name, tag):
+    run = mock_launcher(tmp_path, monkeypatch, name)
+    assert run.launch() == 0
+    assert len(run.builds) == 2
     packages = ROOT / "src/server/environments"
-    for service, command in zip(("server", "client"), builds):
-        assert command[command.index("-t") + 1] == f"{tag}-{service}"
+    game_package = "minecraft_realtime_v2" if name == ENDLESS else name
+    assert set(run.tags) == {"server", "client"}
+    assert len({t.split(":run-")[-1] for t in run.tags.values()}) == 1
+    for service, command in zip(("server", "client"), run.builds):
+        default = f"{tag}-{service}"
+        assert re.fullmatch(default + r":run-[0-9a-f]{32}", run.tags[service])
+        assert [command[i + 1] for i, flag in enumerate(command) if flag == "-t"] == [default, run.tags[service]]
         assert Path(command[command.index("-f") + 1]) == packages / game_package / "game" / service / "Dockerfile"
         assert "--no-cache" not in command
         assert "--pull" not in command
-    assert [label for kind, label in calls if kind == "stop"] == ["setup", "controller", "runtime"]
-    runtime_command = next(command for kind, command in calls
-                           if kind == "start" and command[1].endswith("run.sh"))
-    assert Path(runtime_command[1]) == packages / name / "host_runtime/run.sh"
-    assert "--max-sessions" not in runtime_command
+        key = f"MC_{service.upper()}_IMAGE"
+        assert run.runtime_env[key] == run.ids[service]
+        assert run.runtime_env[key + "_REFERENCE"] == default
+        assert run.runtime_env[key + "_RUN_TAG"] == run.tags[service]
+        assert default in run.store and run.tags[service] not in run.store
+    assert run.events[-4:] == ["stop-controller", "stop-runtime", "remove", "remove"]
+    assert run.events.count("remove") == 2
+    assert not (tmp_path / "minecraft_images.json").exists()
+    assert Path(run.runtime_command[1]) == packages / name / "host_runtime/run.sh"
+    assert "--max-sessions" not in run.runtime_command
 
 
-def test_failed_build_aborts_instead_of_pinning_an_old_image(tmp_path, monkeypatch):
-    config = tmp_path / "config.yaml"
-    config.write_text("environment: minecraft_realtime\n")
-    monkeypatch.delenv("MC_SERVER_IMAGE", raising=False)
-    monkeypatch.setattr(mc, "start_process", lambda *a, **kw: object())
-    monkeypatch.setattr(mc, "wait_process", lambda *a, **kw: 1)
-    monkeypatch.setattr(mc, "stop_process", lambda *a, **kw: None)
-    monkeypatch.setattr("src.server.environments.minecraft_realtime.images.pin_images",
-                        lambda env: pytest.fail("unexpected image pin"))
-    with pytest.raises(RuntimeError, match="image setup failed"):
-        mc.run_experiment(ROOT, config, paths=rf.RunPaths(tmp_path), accept_eula=True)
+@pytest.mark.parametrize("failure", ["build", "interrupt", "startup"])
+def test_wrapper_releases_run_tags_on_failure(tmp_path, monkeypatch, failure):
+    run = mock_launcher(tmp_path, monkeypatch, ENDLESS, failure=failure)
+    if failure == "interrupt":
+        assert run.launch() == 130
+        assert run.events.index("stop-client") < run.events.index("remove")
+    else:
+        message = "image setup failed" if failure == "build" else "runtime startup failed"
+        with pytest.raises(RuntimeError, match=message):
+            run.launch()
+    if failure == "startup":
+        assert run.events.index("stop-runtime") < run.events.index("remove")
+    else:
+        assert not hasattr(run, "runtime_command")
+    assert len(run.builds) == 2
+    assert not set(run.tags.values()).intersection(run.store)
+    assert not (tmp_path / "minecraft_images.json").exists()

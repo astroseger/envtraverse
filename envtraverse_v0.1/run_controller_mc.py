@@ -98,12 +98,40 @@ def run_experiment(source_root: Path, run_config: Path, *, paths=None,
         options.validate_render_fps(parameters["render_fps"])
 
     host = source_root / "src/server/environments" / name / "host_runtime"
-    setup = runtime = controller = output_thread = None
     shutdown = ShutdownRequest()
     previous = {}
 
     def request_stop(*_):
         shutdown.requested = True
+
+    def build(command):
+        setup = start_process(source_root, command, stdout=subprocess.DEVNULL)
+        try:
+            code = wait_process(setup, shutdown)
+            if code:
+                raise RuntimeError(f"Minecraft image setup failed ({code})")
+        finally:
+            stop_process(setup, group=True)
+
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        previous[signum] = signal.signal(signum, request_stop)
+    try:
+        runtime_environment = dict(os.environ)
+        print("[mc] Checking default Minecraft images with Docker's build cache.", flush=True)
+        with images.runtime_images(paths.root, runtime_environment, build=build) as resolved:
+            for service, image in resolved.items():
+                print(f"[mc] Frozen {service} image: {image['id']}", flush=True)
+            return _run(source_root, run_config, paths, host, runtime_environment, shutdown,
+                        accept_eula, spectator_port)
+    except KeyboardInterrupt:
+        return 130
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+
+
+def _run(source_root, run_config, paths, host, runtime_environment, shutdown, accept_eula, spectator_port):
+    runtime = controller = output_thread = None
 
     def print_output(process):
         assert process.stdout is not None
@@ -111,19 +139,7 @@ def run_experiment(source_root: Path, run_config: Path, *, paths=None,
             for line in process.stdout:
                 print("[mc-runtime] " + line, end="", flush=True)
 
-    for signum in (signal.SIGINT, signal.SIGTERM):
-        previous[signum] = signal.signal(signum, request_stop)
     try:
-        runtime_environment = dict(os.environ)
-        print("[mc] Checking default Minecraft images with Docker's build cache.", flush=True)
-        for command in images.build_commands(runtime_environment):
-            setup = start_process(source_root, command, stdout=subprocess.DEVNULL)
-            code = wait_process(setup, shutdown)
-            if code:
-                raise RuntimeError(f"Minecraft image setup failed ({code})")
-        resolved = images.pin_images(runtime_environment)
-        for service, image in resolved.items():
-            print(f"[mc] Frozen {service} image: {image['id']}", flush=True)
         command = ["bash", str(host / "run.sh"), "--run-root", str(paths.root),
                    "--spectator-port", str(spectator_port)]
         if accept_eula:
@@ -142,11 +158,8 @@ def run_experiment(source_root: Path, run_config: Path, *, paths=None,
         # Keep the ordinary controller's stdin (e.g. API-backend cost confirmation).
         controller = subprocess.Popen(command, cwd=source_root, start_new_session=True)
         code = wait_process(controller, shutdown, runtime=runtime)
-    except KeyboardInterrupt:
-        code = 130
     finally:
         try:
-            stop_process(setup, group=True)
             stop_process(controller)
         finally:
             try:
@@ -156,8 +169,6 @@ def run_experiment(source_root: Path, run_config: Path, *, paths=None,
             finally:
                 if output_thread is not None:
                     output_thread.join(timeout=5)
-                for signum, handler in previous.items():
-                    signal.signal(signum, handler)
     return 130 if shutdown.requested else code
 
 

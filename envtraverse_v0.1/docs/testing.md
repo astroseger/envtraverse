@@ -30,6 +30,17 @@ For the controller and agent tests alone:
 to keep similarly named test modules distinct. Image tests read the checked-in
 configuration examples under `run_config_examples/`, not local run configs.
 
+## Minecraft image retention
+
+This optional Docker test builds small disposable images using isolated names.
+It replaces the shared tags during a simulated run, recreates both containers
+by their original image IDs, and checks that cleanup leaves the other run intact.
+It requires no Minecraft assets or accounts.
+
+```bash
+RUN_MINECRAFT_IMAGE_TESTS=1 .venv-tests/bin/python -m pytest -q tests/test_minecraft_run_image_retention.py
+```
+
 ## Minecraft keyboard rollover
 
 The optional test uses Docker and a local JDK with `javac` 11 or later. Build

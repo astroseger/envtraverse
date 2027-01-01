@@ -67,8 +67,12 @@ images separately from EnvTraverse's agent/server/proxy images. Minecraft asset
 preparation and reuse require no changes to `src/build_dockers.sh`; the ordinary
 EnvTraverse image build and cleanup behavior stays unchanged.
 
-Each runtime pins its Minecraft images to immutable IDs in `run_mc/runtime.json`.
-All tasks in that runtime use the same images. Start a new runtime to pick up edits.
+Each default build gets a unique `:run-<uuid>` tag alongside `:latest`.
+The runtime resolves the unique tag to an image ID and records both in
+`run_mc/runtime.json`. All sessions use those IDs even if another experiment
+rebuilds the shared tags. The launcher removes its own tags after shutdown.
+See [image cleanup](../../../../docs/running/README.md#real-time-minecraft)
+if a launch is interrupted. Start a new runtime to pick up edits.
 Existing `run/` or `run_mc/` outputs are never overwritten; choose a new run root.
 The runtime uses a private offline-mode server, with no published Minecraft port.
 Microsoft account authentication is not configured by this first integration.
