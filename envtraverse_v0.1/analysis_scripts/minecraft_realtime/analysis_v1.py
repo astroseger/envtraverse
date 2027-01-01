@@ -19,9 +19,8 @@ from pathlib import Path
 import re
 import sys
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from analysis_scripts.arc3.print_results_md_cost_v2 import cost_tokens
 from analysis_scripts.extract_raw_cost_tokens import extract_raw_cost_tokens
@@ -135,7 +134,8 @@ def merged_events(directory, reader):
     return sorted(merged, key=lambda e: timestamp(e) if timestamp(e) is not None else float("inf"))
 
 
-def saved_result(root, alias, directory, events, reader):
+def recorded_result(directory, events, reader):
+    """Read only the verdict for this world, including an endless attempt."""
     result = reader.object(directory / "result.json")
     if isinstance(result.get("success"), bool):
         return result, "result.json"
@@ -146,6 +146,13 @@ def saved_result(root, alias, directory, events, reader):
             value = event.get("data")
             if isinstance(value, dict) and isinstance(value.get("success"), bool):
                 return {**value, "finished_at": timestamp(event)}, "events.jsonl"
+    return {}, "no saved verdict"
+
+
+def saved_result(root, alias, directory, events, reader):
+    result, source = recorded_result(directory, events, reader)
+    if result:
+        return result, source
     observations = root / "run" / alias / "observations"
     candidates = []
     for path in observations.glob("step_*_action.json"):
@@ -366,11 +373,7 @@ def analyze_game(root, alias, fallback_name):
     }
 
 
-def analyze_run(root):
-    root = Path(root).expanduser().resolve()
-    reader = Reader(root)
-    if not root.is_dir():
-        raise ValueError(f"Run root is not a directory: {root}")
+def session_costs(root, reader):
     costs = {}
     for record in extract_raw_cost_tokens(root / "run", readable=reader.exists):
         alias = Path(record["run_folder"]).name
@@ -378,6 +381,15 @@ def analyze_run(root):
             costs[alias] = cost_tokens(record)
         except (ValueError, OverflowError) as exc:
             reader.warn(f"Invalid token counts for {alias}: {exc}")
+    return costs
+
+
+def analyze_run(root):
+    root = Path(root).expanduser().resolve()
+    reader = Reader(root)
+    if not root.is_dir():
+        raise ValueError(f"Run root is not a directory: {root}")
+    costs = session_costs(root, reader)
     names = discover(root, reader)
     if not names:
         raise ValueError(f"No games found under {root}/run or {root}/run_mc")
