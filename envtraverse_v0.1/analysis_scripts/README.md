@@ -208,6 +208,37 @@ records by session alias. The main table shows normalized cost tokens in million
 JSON includes the unrounded `cost_tokens` value. Sessions without a cost record
 show `?` in the table and `null` in JSON.
 
+### Endless Minecraft
+
+For `minecraft_realtime_endless_hardcore_v2`, run either command from
+`analysis_scripts/` on a live or archived experiment.
+
+~~~bash
+python3 minecraft_realtime/analysis_endless_v1.py /path/to/experiment
+python3 minecraft_realtime/analysis_endless_v1.py /path/to/experiment --json
+~~~
+
+The script reads `run_mc/` and `run/` and prints Markdown or JSON. Each game
+has a summary, an attempt table, first milestone times and details for each
+world. The overall verdict and token cost belong to the session. The attempt
+count includes failed launches. **Worlds ready** counts playable starts.
+Action counts exclude retries. Waiting runs from the death verdict to the
+retry request. Restart time runs from that request to the next world start,
+or through the end of the recorded session if interrupted.
+
+Milestone times start at world readiness. A **yes** (`null` in the JSON
+`milestones` map) means progress was recorded without a time. A dash
+(absent key) means no evidence was found. Full iron armor requires crafting
+all four pieces. The dragon milestone requires a credited defeat. Server
+chat provides advancements such as **Diamonds!** and environmental death
+causes. This log is normally saved when the world shuts down, so a live
+report can be incomplete.
+
+Inventory and equipment come from one timestamped snapshot per world,
+preferably `verdict_state.json` or the available `telemetry/state.json`.
+The sample can precede death. The report does not reconstruct inventory
+history or assume crafted items were equipped.
+
 ### Check for Minecraft slowdowns
 
 ~~~bash
