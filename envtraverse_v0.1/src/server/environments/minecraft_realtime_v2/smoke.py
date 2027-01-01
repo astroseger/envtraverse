@@ -20,9 +20,9 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 if __package__:
-    from .images import build_images, pin_images
+    from .images import runtime_images
 else:  # Direct execution of smoke.py
-    from images import build_images, pin_images
+    from images import runtime_images
 
 
 def main(argv=None):
@@ -41,8 +41,11 @@ def main(argv=None):
         parser.error("Run this smoke test from the installed EnvTraverse environment package")
     # Keep the build outside the 30-second runtime readiness timeout.
     environment = dict(os.environ, PYTHONPATH=str(package.parent) + os.pathsep + os.getenv("PYTHONPATH", ""))
-    build_images(environment)
-    pin_images(environment)
+    with runtime_images(root, environment):
+        return _run_smoke(root, server_source, environment)
+
+
+def _run_smoke(root, server_source, environment):
     root.mkdir(parents=True, exist_ok=True)
     alias = uuid4().hex
     workspace = root / "run" / alias / "run/agent_run"
